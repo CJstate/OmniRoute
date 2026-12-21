@@ -167,6 +167,11 @@ export interface KiloCodingPlanWindow {
   label: string;
 }
 
+export interface KiloCodingPlanEntry {
+  plan: KiloCodingPlan;
+  windows: KiloCodingPlanWindow[];
+}
+
 function unwrapTrpcData(value: unknown): unknown {
   const item = Array.isArray(value) ? value[0] : value;
   const itemRecord = toRecord(item);
@@ -180,62 +185,72 @@ function unwrapTrpcData(value: unknown): unknown {
   return result.data ?? value;
 }
 
+const INACTIVE_CODING_PLAN_STATUSES = new Set(["canceled", "cancelled", "expired", "inactive"]);
+
+/** Extract the raw subscription/plan list, preserving root arrays. */
+function codingPlanListFrom(value: unknown): unknown[] {
+  const unwrapped = unwrapTrpcData(value);
+  if (Array.isArray(unwrapped)) return unwrapped;
+  const root = toRecord(unwrapped);
+  if (Array.isArray(root.subscriptions)) return root.subscriptions;
+  if (Array.isArray(root.plans)) return root.plans;
+  return [];
+}
+
+function toCodingPlan(raw: unknown): KiloCodingPlan | null {
+  const entry = toRecord(raw);
+  const nested = entry.subscription;
+  const sub = nested && typeof nested === "object" ? toRecord(nested) : entry;
+  if (!sub) return null;
+  const id = typeof sub.id === "string" ? sub.id.trim() : "";
+  if (!id) return null;
+  const status = typeof sub.status === "string" ? sub.status.toLowerCase() : "";
+  if (INACTIVE_CODING_PLAN_STATUSES.has(status)) return null;
+  return {
+    id,
+    planName: typeof sub.planName === "string" ? sub.planName : "",
+    providerName: typeof sub.providerName === "string" ? sub.providerName : "",
+  };
+}
+
 /** Parse codingPlans.listSubscriptions (batched or unbatched tRPC, or raw payload). */
 export function parseCodingPlansList(value: unknown): KiloCodingPlan[] {
-  const root = toRecord(unwrapTrpcData(value));
-  const rawList = Array.isArray(root?.subscriptions)
-    ? root.subscriptions
-    : Array.isArray(root?.plans)
-      ? root.plans
-      : Array.isArray(root)
-        ? root
-        : [];
   const plans: KiloCodingPlan[] = [];
-  for (const raw of rawList) {
-    const entry = toRecord(raw);
-    const sub = entry && entry.subscription && typeof entry.subscription === "object"
-      ? toRecord(entry.subscription)
-      : entry;
-    if (!sub) continue;
-    const id = typeof sub.id === "string" ? sub.id.trim() : "";
-    if (!id) continue;
-    const status = typeof sub.status === "string" ? sub.status.toLowerCase() : "";
-    if (status && ["canceled", "cancelled", "expired", "inactive"].includes(status)) continue;
-    plans.push({
-      id,
-      planName: typeof sub.planName === "string" ? sub.planName : "",
-      providerName: typeof sub.providerName === "string" ? sub.providerName : "",
-    });
+  for (const raw of codingPlanListFrom(value)) {
+    const plan = toCodingPlan(raw);
+    if (plan) plans.push(plan);
   }
   return plans;
 }
+
+const CODING_PLAN_PERIOD_SUFFIXES: Record<string, string> = {
+  month: "mo",
+  months: "mo",
+  week: "w",
+  weeks: "w",
+  day: "d",
+  days: "d",
+  hour: "h",
+  hours: "h",
+  minute: "m",
+  minutes: "m",
+};
 
 function codingPlanPeriodLabel(period: unknown, fallback: string): string {
   const p = toRecord(period);
   const value = toNumber(p?.value, Number.NaN);
   const unit = typeof p?.unit === "string" ? p.unit.toLowerCase() : "";
   if (!Number.isFinite(value) || !unit) return fallback;
-  const suffix =
-    unit === "month" || unit === "months"
-      ? "mo"
-      : unit === "week" || unit === "weeks"
-        ? "w"
-        : unit === "day" || unit === "days"
-          ? "d"
-          : unit === "hour" || unit === "hours"
-            ? "h"
-            : unit === "minute" || unit === "minutes"
-              ? "m"
-              : unit;
-  return `${value}${suffix}`;
+  return `${value}${CODING_PLAN_PERIOD_SUFFIXES[unit] ?? unit}`;
 }
 
 /** Parse codingPlans.getUsage windows (batched or unbatched tRPC, or raw payload). */
 export function parseCodingPlanUsage(value: unknown): KiloCodingPlanWindow[] {
   const root = toRecord(unwrapTrpcData(value));
-  const sub = root && root.subscription && typeof root.subscription === "object"
-    ? toRecord(root.subscription)
-    : root;
+  const sub =
+    root && root.subscription && typeof root.subscription === "object"
+      ? toRecord(root.subscription)
+      : root;
   const rawWindows = Array.isArray(sub?.windows) ? sub.windows : [];
   const windows: KiloCodingPlanWindow[] = [];
   for (const raw of rawWindows) {
@@ -260,9 +275,7 @@ export function parseCodingPlanUsage(value: unknown): KiloCodingPlanWindow[] {
  * Fetch BYOK Coding Plan subscriptions and their quota windows. Returns []
  * on any failure; callers keep balance and Kilo Pass results independent.
  */
-export async function fetchKiloCodingPlans(token: string): Promise<
-  Array<{ plan: KiloCodingPlan; windows: KiloCodingPlanWindow[] }>
-> {
+export async function fetchKiloCodingPlans(token: string): Promise<KiloCodingPlanEntry[]> {
   try {
     const listParams = new URLSearchParams({
       batch: "1",
@@ -300,15 +313,17 @@ export async function fetchKiloCodingPlans(token: string): Promise<
 }
 
 /** Build normalized quota entries for Coding Plan usage windows. */
-export function buildCodingPlanUsageResult(
-  entries: Array<{ plan: KiloCodingPlan; windows: KiloCodingPlanWindow[] }>
-): { plan: string; quotas: Record<string, UsageQuota> } {
+export function buildCodingPlanUsageResult(entries: KiloCodingPlanEntry[]): {
+  plan: string;
+  quotas: Record<string, UsageQuota>;
+} {
   const quotas: Record<string, UsageQuota> = {};
   for (const { plan, windows } of entries) {
     const planLabel = [plan.providerName, plan.planName].filter(Boolean).join(" ") || "Coding Plan";
     for (const window of windows) {
       const remaining = window.remainingPercent;
-      const key = `codingPlan_${plan.id}_${window.id}`.replace(/[^a-zA-Z0-9_]/g, "_");
+      // `|` is percent-encoded by encodeURIComponent, so encoded ids cannot collide at the boundary.
+      const key = `codingPlan|${encodeURIComponent(plan.id)}|${encodeURIComponent(window.id)}`;
       quotas[key] = {
         used: Math.max(0, Math.round((100 - remaining) * 100) / 100),
         total: 100,
@@ -317,6 +332,7 @@ export function buildCodingPlanUsageResult(
         resetAt: window.resetsAt,
         unlimited: false,
         displayName: `${planLabel} · ${window.label}`,
+        isPercentageOnly: true,
       };
     }
   }
@@ -450,6 +466,51 @@ async function fetchBalance(token: string): Promise<number> {
   return balance;
 }
 
+/** Coding Plans are a separate product from Kilo Pass. Query them only when no
+ * active Kilo Pass is present so BYOK subscribers still get quota windows. */
+async function collectCodingPlanQuotas(
+  token: string,
+  pass: KiloPassState | null
+): Promise<{ plans: KiloCodingPlanEntry[]; quotas: Record<string, UsageQuota> }> {
+  if (pass !== null) return { plans: [], quotas: {} };
+  const plans = await fetchKiloCodingPlans(token);
+  return { plans, quotas: buildCodingPlanUsageResult(plans).quotas };
+}
+
+function buildUsageResponse(
+  balance: number | null,
+  pass: KiloPassState | null,
+  codingPlans: KiloCodingPlanEntry[],
+  codingQuotas: Record<string, UsageQuota>,
+  balanceError: string | null
+): { plan: string; quotas: Record<string, UsageQuota> } | { plan: string; message: string } {
+  if (balance !== null && pass !== null) {
+    return {
+      plan: "Kilo Code",
+      quotas: {
+        ...buildKilocodeUsageResult(balance).quotas,
+        ...buildKiloPassUsageResult(pass).quotas,
+      },
+    };
+  }
+  if (balance !== null) {
+    return {
+      plan: "Kilo Code",
+      quotas: {
+        ...buildKilocodeUsageResult(balance).quotas,
+        ...codingQuotas,
+      },
+    };
+  }
+  if (pass !== null) return buildKiloPassUsageResult(pass);
+  if (codingPlans.length > 0) return buildCodingPlanUsageResult(codingPlans);
+
+  return {
+    plan: "Kilo Code",
+    message: balanceError ?? "Kilo Code usage unavailable. Try again later.",
+  };
+}
+
 /** Fetch and normalize Kilo Code balance + Kilo Pass usage for connection. */
 export async function getKilocodeUsage(
   _connectionId: string | undefined,
@@ -486,37 +547,8 @@ export async function getKilocodeUsage(
 
   const balance = balanceSettled.status === "fulfilled" ? balanceSettled.value : null;
   const pass = passSettled.status === "fulfilled" ? passSettled.value : null;
-  // Coding Plans are a separate product from Kilo Pass. Query them when no
-  // active Kilo Pass is present so BYOK subscribers still get quota windows.
-  const codingPlans = pass === null ? await fetchKiloCodingPlans(token) : [];
-  const codingQuotas =
-    codingPlans.length > 0 ? buildCodingPlanUsageResult(codingPlans).quotas : {};
-
-  if (balance !== null && pass !== null) {
-    return {
-      plan: "Kilo Code",
-      quotas: {
-        ...buildKilocodeUsageResult(balance).quotas,
-        ...buildKiloPassUsageResult(pass).quotas,
-      },
-    };
-  }
-  if (balance !== null) {
-    return {
-      plan: "Kilo Code",
-      quotas: {
-        ...buildKilocodeUsageResult(balance).quotas,
-        ...codingQuotas,
-      },
-    };
-  }
-  if (pass !== null) return buildKiloPassUsageResult(pass);
-  if (codingPlans.length > 0) return buildCodingPlanUsageResult(codingPlans);
-
+  const { plans: codingPlans, quotas: codingQuotas } = await collectCodingPlanQuotas(token, pass);
   const balanceError =
     balanceSettled.status === "rejected" ? (balanceSettled.reason as Error).message : null;
-  return {
-    plan: "Kilo Code",
-    message: balanceError ?? "Kilo Code usage unavailable. Try again later.",
-  };
+  return buildUsageResponse(balance, pass, codingPlans, codingQuotas, balanceError);
 }

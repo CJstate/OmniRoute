@@ -514,7 +514,6 @@ test("buildKiloPassUsageResult: usage exceeding pool clamps to 0", () => {
   assert.equal(result.quotas.kiloPassRemaining.remaining, 0);
 });
 
-
 // BYOK Coding Plans (separate from Kilo Pass)
 
 const CODING_PLAN_LIST = [
@@ -587,7 +586,9 @@ test("parseCodingPlansList accepts batched and unbatched tRPC and skips inactive
   ]);
   assert.equal(parseCodingPlansList(CODING_PLAN_LIST[0]).length, 1);
   assert.deepEqual(
-    parseCodingPlansList({ subscriptions: [{ id: "raw_sub", planName: "Raw", providerName: "Z.ai" }] }),
+    parseCodingPlansList({
+      subscriptions: [{ id: "raw_sub", planName: "Raw", providerName: "Z.ai" }],
+    }),
     [{ id: "raw_sub", planName: "Raw", providerName: "Z.ai" }]
   );
 });
@@ -669,6 +670,40 @@ test("getKilocodeUsage falls back to Coding Plans when Kilo Pass is absent", asy
     assert.equal(headers.Authorization, "Bearer oauth-token-123");
     assert.equal(headers["X-KILOCODE-EDITORNAME"], "OmniRoute");
   }
+});
+
+test("parseCodingPlansList accepts a root subscription array (raw and inside data.json)", () => {
+  const rootArray = [
+    { id: "sub_root", planName: "Root Plan", providerName: "Z.ai", status: "active" },
+  ];
+  const expected = [{ id: "sub_root", planName: "Root Plan", providerName: "Z.ai" }];
+  assert.deepEqual(parseCodingPlansList(rootArray), expected);
+  assert.deepEqual(parseCodingPlansList([{ result: { data: { json: rootArray } } }]), expected);
+});
+
+test("buildCodingPlanUsageResult marks percentage-only quotas and keeps window keys distinct", () => {
+  const windows = [
+    { id: "short_term", remainingPercent: 50, resetsAt: null, label: "5h" },
+    { id: "short-term", remainingPercent: 25, resetsAt: null, label: "5h" },
+  ];
+  const result = buildCodingPlanUsageResult([
+    {
+      plan: { id: "sub_1", planName: "Plan", providerName: "Z.ai" },
+      windows,
+    },
+    {
+      plan: { id: "sub_2", planName: "Plan", providerName: "MiniMax" },
+      windows: [windows[1]!],
+    },
+  ]);
+  const entries = Object.values(result.quotas);
+  assert.equal(entries.length, 3);
+  assert.ok(entries.every((q) => q.isPercentageOnly === true));
+  assert.deepEqual(
+    entries.map((q) => q.displayName),
+    ["Z.ai Plan · 5h", "Z.ai Plan · 5h", "MiniMax Plan · 5h"]
+  );
+  assert.equal(new Set(Object.keys(result.quotas)).size, 3);
 });
 
 test("getKilocodeUsage keeps balance when Coding Plans lookup fails", async () => {
