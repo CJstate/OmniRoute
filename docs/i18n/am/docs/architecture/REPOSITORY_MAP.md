@@ -36,7 +36,7 @@ OmniRoute/
 └── (root files — see below)
 ```
 
-የአካባቢ፣ የመነጩ ወይም የግል ዱካዎች (ሁሉም የተደናቀፉ፣ ፈጽሞ ያልተፈጸሙ፣ ከዚህ በላይ ያልተገለጹ)፡
+አካባቢያዊ፣ የመነጩ ወይም የግል ዱካዎች (ሁሉም የተደናቀፉ፣ ፈጽሞ ያልፈጸሙት፣ ከዚህ በላይ ያልተገለጹ)፡
 
 ```
 node_modules/            # npm dependencies
@@ -491,7 +491,6 @@ scripts/
 | `quality/eslint-suppressions.json`       | የቀዘቀዙ ESLint ማፈኛዎች በ `npm run lint` ተተግብረዋል።                                                   |
 | `quality/gate-manifest.json`             | የበር አንጸባራቂ `scripts/quality/gate-manifest.mjs` የተረጋገጠ                                          |
 | `quality/vitest-exclusions.json`         | ለ `vitest.quarantine.config.ts` የኳራንቲን ክምችት                                                    |
-| `quality/skill-templates/`               | ቀኖናዊ SKILL.md አብነቶች በ `scripts/quality/check-skill-contract.mjs` ተረጋግጠዋል                       |
 | `quality/release-acceptance.schema.json` | የመልቀቂያ-ተቀባይነት ማስረጃ schema — ተመልከት [QUALITY_EVIDENCE_CONTRACT.md](QUALITY_EVIDENCE_CONTRACT.md) |
 | `release/`                               | Changelog reconciliations እና wreq-js ቤተኛ አንጸባራቂ፣ የፍቃድ ክምችት እና ማስታወቂያዎች                         |
 

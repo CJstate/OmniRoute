@@ -485,13 +485,12 @@ scripts/
 | `cli-tools-manifest.json`                | Манифест интегрируемых инструментов CLI (`bin/cli/cli-manifest.mjs`)                                                                              |
 | `alibaba-free-tier-allowlist.json`       | Белый список моделей бесплатного уровня Alibaba                                                                                                   |
 | `ci/toolchain.json`                      | Версии набора инструментов CI                                                                                                                     |
-| `quality/quality-baseline.json`          | Базовый уровень по мультиметрическому храповому механизму (охват, предупреждения, дублирование и т. д.)                                           |
+| `quality/quality-baseline.json`          | Базовый уровень с несколькими показателями (охват, предупреждения, дублирование и т. д.)                                                          |
 | `quality/*-baseline.json`                | Замороженные базовые показатели для отдельных элементов (сложность, дублирование, размер файла, срезы проверки типов, обнаружение тестов и т. д.) |
-| `quality/*-allowlist.json`               | Списки разрешенных шлюзов (зависимости, лицензии, атрибуция AI, тесты «забытый брат» и т. д.)                                                     |
+| `quality/*-allowlist.json`               | Разрешенные списки шлюзов (зависимости, лицензии, атрибуция AI, тесты «забытый брат» и т. д.)                                                     |
 | `quality/eslint-suppressions.json`       | Замороженные подавления ESLint, применяемые `npm run lint`                                                                                        |
 | `quality/gate-manifest.json`             | Манифест шлюза проверен `scripts/quality/gate-manifest.mjs`                                                                                       |
 | `quality/vitest-exclusions.json`         | Карантинный инвентарь для `vitest.quarantine.config.ts`                                                                                           |
-| `quality/skill-templates/`               | Канонические шаблоны SKILL.md, проверенные `scripts/quality/check-skill-contract.mjs`                                                             |
 | `quality/release-acceptance.schema.json` | Схема свидетельства о выпуске-приемке — см. [QUALITY_EVIDENCE_CONTRACT.md](QUALITY_EVIDENCE_CONTRACT.md)                                          |
 | `release/`                               | Согласование журнала изменений и собственный манифест wreq-js, перечень лицензий и уведомления.                                                   |
 

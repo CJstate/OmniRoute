@@ -4,9 +4,9 @@
 
 ---
 
-> Model Context Protocol-server med 110 verktyg för routning, cache, komprimering, minne, färdigheter, proxy, pool, Radar och kontextkällåtgärder.
+> Modell Context Protocol-server med 129 verktyg för routing, cache, komprimering, minne, färdigheter, proxy, pool, radar och kontextkälla.
 >
-> Sanningskälla: `open-sse/mcp-server/server.ts` beräknar **110 unika verktyg** med `countUniqueMcpTools()`: 45 kanoniska definitioner (inklusive de sex CCR-livscykelverktygen, trion med agentfärdigheter, `omniroute_radar_catalog` och `omniroute_x_search`), plus minne (3), färdigheter (4), GitHub-färdigheter (3), pool (6), spelifiering (8), insticksprogram (8), Notion (6), Obsidian (22), lokal korpus (3) och två komprimeringsverktyg enbart för RTK.
+> Sanningens källa: `open-sse/mcp-server/server.ts` computes** 110 unika verktyg** med `countUniqueMcpTools()`: 45 kanoniska definitioner (inklusive de sex CCR livscykelverktygen, agent-skills-trion, `omniroute_radar_catalog`, och `omniroute_x_search`), plus minne (3), färdigheter (4), GitHub färdigheter (3), pool (6), gamification (8), plugins (8), Notion (6), Obsidian (22), lokalkompressionsverktyg (K3-) och två korpuskompressionsverktyg (K3-).
 
 ## Installation
 
@@ -51,6 +51,8 @@ Den aktiva HTTP transporten (`sse` eller `streamable-http`) väljs av `mcpTransp
 
 ### Fjärråtkomst (manage-scope bypass)
 
+[Rosebud-tillgången och spelverktygen](../providers/ROSEBUD.md) kräver hanteringsuppgifter och en lokal eller LAN -anropare. Anslutningsbegränsningar för API nyckeln gäller också.
+
 `/api/mcp/*` är i LOCAL_ONLY nivån (`src/server/authz/routeGuard.ts`). Rutvakten känner igen loopback och betrodda privata LAN-kamrater. Andra klienter kan nå transporterna när den konfigurerade `/api/mcp/` bypassen är aktiverad och de presenterar en `Authorization: Bearer <api-key>` med `mcp:connect`, `manage` eller `admin`. En autentiserad instrumentpanelsession kan också uppfylla denna förbikoppling.
 
 För en fjärransluten MCP-klient, bevilja `mcp:connect` plus omfattningen av de verktyg den behöver; till exempel tillåter `mcp:connect` och `read:health` att ansluta och anropa `omniroute_get_health`. Enbart anslutningsomfånget tillåter inte verktygsoperationer. Verktygsomfattningskontroller är obligatoriska för HTTP/SSE nycklar utan `manage` eller `admin`, oavsett `OMNIROUTE_MCP_ENFORCE_SCOPES`.
@@ -75,7 +77,7 @@ En extern klient som inte kan uppfylla den aktiverade förbikopplingen returnera
 
 Efter autentisering har varje begäran om att `/api/mcp/*` — transporterna och hanteringsvägarna som `status`, `tools`, `audit` och `restart` — sin `Origin` rubrik validerad, oavsett anroparen (API nyckel, CLI token, instrumentpanelsession eller anonym återgång med inloggning inaktiverad). Detta är DNS-återbindningsskyddet som MCP Streamable HTTP specifikationen kräver.
 
-- **Ingen `Origin` header** → tillåtet. OmniRoute CLI, SDK och IDE -klienterna skickar inte någon.
+- **Ingen `Origin` header** → tillåtet. OmniRoute CLI, SDK och IDE -klienterna skickar inte en.
 - **Tillåtet `Origin`** → `localhost`, `127.0.0.1` eller `[::1]` på valfri port, eller OmniRoute eget offentliga ursprung: `OMNIROUTE_PUBLIC_BASE_URL` / `NEXT_PUBLIC_BASE_URL` / `NEXT_PUBLIC_APP_URL`, en betrodd omvänd proxys vidarebefordrade ursprung (`OMNIROUTE_TRUST_PROXY`, endast när ingen bas URL är inställd), eller en direkt loopback/LAN IP värd. Enbart `Host` huvudet gör aldrig ett ursprung pålitligt.
 - **Alla andra `Origin`, inklusive `null`** → `403` med en JSON-RPC-felkropp: `id: null`, `error.code: -32000`, `error.data.code: "INVALID_ORIGIN"`. En dashboard-session som presenterar en giltig CSRF token accepteras fortfarande, som för andra dashboard-skrivningar.
 
@@ -430,30 +432,30 @@ MCP-register för verktyg, prompter och resurser kan komprimera beskrivningar vi
 
 ---
 
-## Minskning av verktygskardinalitet (F4.3)
+## Verktygets kardinalitetsminskning (F4.3)
 
-Beskrivningskomprimering minskar metadata för varje verktyg; **minskning av verktygskardinalitet** går ett steg längre genom att minska _hur många_ verktyg som över huvud taget annonseras. Genom att annonsera färre verktyg i manifestet `tools/list` minskar tokenkostnaden per begäran som klientens modell betalar för verktygskatalogen (komprimering på ”lager 5”). Implementationen är ett rent, tillståndslöst filter i `open-sse/mcp-server/toolCardinality.ts` (`reduceToolManifest`), integrerat i registreringsloopen i `createMcpServer()` (`open-sse/mcp-server/server.ts`).
+Beskrivningskomprimering krymper varje verktygs metadata;** minskning av verktygskardinalitet** går ett steg längre genom att minska _hur många_ verktyg som överhuvudtaget annonseras. Att annonsera färre verktyg i `tools/list` manifestet minskar tokenkostnaden per begäran som kundens modell betalar för verktygskatalogen ("lager 5"-komprimering). Implementeringen är ett rent, tillståndslöst filter i `open-sse/mcp-server/toolCardinality.ts` (`reduceToolManifest`), kopplat till registreringsslingan i `createMcpServer()` (`open-sse/mcp-server/server.ts`).
 
-**Aktiveras uttryckligen och är inaktiverat som standard.** Filtret körs endast när minst en av två miljövariabler har angetts. Om ingen av dem har angetts annonseras alla 110 verktyg oförändrade.
+**Opt-in, av som standard.** Filtret körs bara när minst en av två miljövariabler är inställda; med ingen av uppsättningarna meddelas alla 129 verktyg oförändrade.
 
-| Variabel         | Läge                                                                                      |
-| :--------------- | :---------------------------------------------------------------------------------------- |
-| `MCP_TOOL_DENY`  | Svartlista — kommaseparerade verktygsnamn som alltid tas bort från `tools/list`           |
-| `MCP_TOOL_ALLOW` | Tillåtelselista — kommaseparerade verktygsnamn; endast dessa behålls, allt annat tas bort |
+| Variabel         | Läge                                                                                 |
+| :--------------- | :----------------------------------------------------------------------------------- |
+| `MCP_TOOL_DENY`  | Svartlista — -kommaseparerade verktygsnamn som alltid tas bort från `tools/list`     |
+| `MCP_TOOL_ALLOW` | Tillåt-lista — kommaseparerade verktygsnamn; bara dessa överlever, allt annat släpps |
 
-`deny` har företräde framför `allow`. Namnen är kommaseparerade, omgivande blanksteg tas bort och tomma poster ignoreras. Exempel:
+`deny` har prioritet över `allow`. Namn är kommaseparerade, trimmade och tomma poster ignoreras. Exempel:
 
 ```bash
-# Ta bort två verktyg från katalogen
+# Drop two tools from the catalog
 MCP_TOOL_DENY="omniroute_get_health,omniroute_list_combos" omniroute --mcp
 
-# Annonsera endast verktygen för routning och kvoter (läge med tillåtelselista)
+# Announce only the routing + quota tools (allow-list mode)
 MCP_TOOL_ALLOW="omniroute_route_request,omniroute_check_quota" omniroute --mcp
 ```
 
-**Så tas filtrerade verktyg bort:** registreringen lyckas alltid. Ett verktyg som profilen avvisar inaktiveras därefter med `.disable()` på MCP SDK-referensen, så att det aldrig visas i `tools/list`, samtidigt som kopplingarna förblir intakta (ren aktivering/inaktivering utan omregistrering). Profiltolken är `readMcpToolProfileFromEnv(process.env)`, som returnerar `null` (ingen filtrering) när båda variablerna är tomma.
+**Hur filtrerade verktyg tas bort:** registreringen lyckas alltid; ett verktyg som profilen avvisar är sedan `.disable()` d på MCP SDK handtaget, så det visas aldrig i `tools/list` men ledningarna förblir intakta (ren enable/disable, ingen omregistrering). Profilparsern är `readMcpToolProfileFromEnv(process.env)`, som returnerar `null` (ingen filtrering) när båda vars är tomma.
 
-Den mer omfattande `ToolProfile`-strukturen bakom `reduceToolManifest` stöder även filtrering genom skärningsmängder av omfång (`allowScopes`, med jokerteckenmatchning av typen `read:*`) och en deterministisk gräns med `maxTools`, men dessa två inställningar behöver hela manifestet vid registreringstillfället och exponeras **inte** via miljövariablerna i dag (en hook på `tools/list`-nivå är en planerad uppföljning). `estimateManifestTokens()` kan användas för att jämföra manifestets tokenkostnad före och efter minskningen.
+Den rikare `ToolProfile` formen bakom `reduceToolManifest` stöder också scope-skärningsfiltrering (`allowScopes`, med `read:*` -style jokerteckenmatchning) och ett deterministiskt `maxTools` tak, men dessa två rattar behöver hela manifestet vid registreringstidpunkten och är** inte** exponeras genom miljövariablerna idag (en `tools/list` -level krok är en spårad uppföljning). `estimateManifestTokens()` är tillgänglig för att jämföra manifest-tokenkostnaden före och efter reduktion.
 
 ---
 

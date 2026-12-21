@@ -119,9 +119,9 @@ aider, continue.dev, copilot, avante, codecompanion
 
 对于仅接受“真实Claude代码”流量的第三方Anthropic中继：
 
-- `CLAUDE_CODE_COMPATIBLE_USER_AGENT = "claude-cli/2.1.280 (external, sdk-cli)"`
-- `CLAUDE_CODE_COMPATIBLE_STAINLESS_PACKAGE_VERSION = "0.112.1"`
-- `CLAUDE_CODE_COMPATIBLE_STAINLESS_RUNTIME_VERSION = "v26.3.0"`
+- `CLAUDE_CODE_COMPATIBLE_USER_AGENT = "claude-cli/2.1.347 (external, sdk-cli)"`
+- `CLAUDE_CODE_COMPATIBLE_STAINLESS_PACKAGE_VERSION = "0.128.0"`
+- `CLAUDE_CODE_COMPATIBLE_STAINLESS_RUNTIME_VERSION = "v26.12.1"`
 - 默认为`anthropic-beta = "claude-code-20250219,interleaved-thinking-2025-05-14,effort-2025-11-24"`
 - 当CC兼容上游特别需要编辑思维流时，每个连接的“启用编辑思维测试版”切换会添加`redact-thinking-2026-02-12`
 - 每个连接的“启用汇总思维显示”切换存储`providerSpecificData.requestDefaults.summarizeThinking`并将`display: "summarized"`添加到CC尚未设置显示模式的兼容思维请求
@@ -184,7 +184,7 @@ Please submit an appeal to continue using this product.
 | `gemini`  | Gemini （Google AI工作室） | 来自Google AI Studio 的Gemini API密钥（提供免费套餐）          |
 | `vertex`  | 顶点AI                     | 服务帐户JSON、 OAuth访问令牌或 Vertex Express API密钥 (Gemini) |
 
-与Antigravity产品会话不同，这些提供者使用Google问题的凭据进行API访问。它们并不使每种使用都合规或消除强制执行的风险：每种使用都受其自己的条款管辖，运营商必须检查其部署情况。例如，当API客户端向欧洲经济区、瑞士或英国的用户提供时， [Gemini API附加服务条款](https://ai.google.dev/gemini-api/terms)仅允许付费服务，并且发送到非付费服务的内容可用于改进Google的产品。 Vertex AI属于Google Cloud 条款（[服务特定条款](https://cloud.google.com/terms/service-terms)）。定价和配额遵循API条款，而不是Antigravity订阅。
+与Antigravity产品会话不同，这些提供者使用Google问题的凭据进行API访问。它们并不使每种使用都合规或消除强制执行的风险：每种使用都受其自己的条款管辖，运营商必须检查其部署情况。例如，当API客户端向欧洲经济区、瑞士或英国的用户提供时， [Gemini API附加服务条款](https://ai.google.dev/gemini-api/terms)仅允许付费服务，并且发送到非付费服务的内容可用于改进Google的产品。 Vertex AI属于Google Cloud 条款（[服务特定条款](https://cloud.google.com/terms/service-terms)）。定价和配额遵循这些API条款，而不是Antigravity订阅。
 
 想要避免上述Antigravity暂停的运营商应在检查其使用是否符合提供者的条款后，通过这些提供者之一而不是`antigravity` / `agy`路由Gemini流量。
 
@@ -193,6 +193,30 @@ Please submit an appeal to continue using this product.
 - `open-sse/executors/antigravity.ts` —读取`process.env.ANTIGRAVITY_CREDITS`
 - `src/lib/oauth/providers/antigravity.ts` —凭证管道
 - 原始事件报告：讨论[#1183](https://github.com/cheaper-inference/OmniRoute/discussions/1183)
+
+### `cli`配置文件的可选 Go TLS sidecar
+
+`ANTIGRAVITY_GO_TLS_TRANSPORT_ENABLED`功能标志（默认`false`）通过一个小的 Go 帮助程序发送`antigravity`和`agy`提供者的`cli`客户端配置文件的出站HTTP请求，因此TLS握手和HTTP/1.1框架来自 Go 的标准库，就像它们对Antigravity CLI本身所做的那样。其他客户资料和其他提供者从不使用它。它作为选择加入传输以#21477提供（支持审核： #22565），并且不会更改上面的帐户风险注释。
+
+**支持的环境**
+
+- 该帮助程序是使用 Go 1.22 或更高版本从`open-sse/native/antigravity-go-tls/`构建的单独二进制文件，适用于构建主机的平台（当 x64 或 arm64 上的Linux、 macOS或Windows时）。当`go`位于PATH上时， `npm run build`会构建它，并将其复制到独立包中；如果没有 Go，构建会记录`Antigravity Go TLS sidecar skipped`并继续。在源代码检查中， `npm run build:native:antigravity-go-tls`就地构建它。
+- 启动时， OmniRoute在应用程序根目录下查找`open-sse/native/antigravity-go-tls/build/antigravity-go-tls` （`antigravity-go-tls.exe` on Windows）：在`next.config.mjs`中设置的项目根目录，或独立构建中的`server.js`目录。
+- 从存储库`Dockerfile`构建的映像不包含帮助程序，因为构建阶段没有 Go 工具链。那里的标志没有任何作用。
+
+**已知的限制**
+
+- 该帮助程序仅在服务器启动时启动，因此打开该标志需要重新启动。
+- 如果二进制文件丢失、5 秒内未报告就绪或稍后退出，则请求将使用标准`fetch`路径。在服务器重新启动之前， OmniRoute不会重新启动助手。
+- 当请求通过中继代理或方案不是`http`、 `https`、 `socks5`或`socks5h`的代理时，当其主体是流或`FormData`时，或者当它需要自定义调度程序或DNS固定时，请求也会使用标准`fetch`路径。
+- 当请求从未到达帮助程序时，或者当帮助程序报告显示上游未发送任何内容的错误时，请求将回退到标准`fetch`路径：连接被拒绝、找不到主机、被拒绝的TLS证书、不可用的代理设置或无法读取的请求元数据。调用方取消的请求、出站防护阻止的目的地以及请求不允许的重定向会失败。发生任何其他错误（包括超时）后，仅重试`GET`、 `HEAD`和`OPTIONS`请求；任何其他请求（例如聊天`POST`）都会失败，而不是发送两次。
+- 帮助程序仅在`127.0.0.1`上侦听OS分配的端口，并且仅接受携带OmniRoute在启动时传递给它的令牌的请求。
+
+接触点：
+
+- `open-sse/utils/antigravityGoFetch.ts` —请求使用帮助器，以及后备规则
+- `open-sse/utils/antigravityGoTlsStartup.ts` —二进制查找和启动
+- `scripts/build/build-antigravity-go-tls.mjs` —可选构建
 
 ---
 
@@ -265,14 +289,16 @@ interface CliFingerprint {
 
 | 多变的              | 默认                                          |
 | ------------------- | --------------------------------------------- |
-| `CLAUDE_USER_AGENT` | `claude-cli/2.1.280 (external, cli)`          |
-| `CODEX_USER_AGENT`  | `codex-cli/0.155.0 (Windows 10.0.26200; x64)` |
-| `GITHUB_USER_AGENT` | `GitHubCopilotChat/0.54.0`                    |
-| `KIRO_USER_AGENT`   | `AWS-SDK-JS/3.0.0 kiro-ide/1.0.0`             |
+| `CLAUDE_USER_AGENT` | `claude-cli/2.1.347 (external, cli)`          |
+| `CODEX_USER_AGENT`  | `codex-cli/0.177.4 (Windows 10.0.26200; x64)` |
+| `GITHUB_USER_AGENT` | `GitHubCopilotChat/1.0.126`                   |
+| `KIRO_USER_AGENT`   | _（未设置；参见下面的注释）_                  |
 | `QODER_USER_AGENT`  | `Qoder-Cli`                                   |
-| `CURSOR_USER_AGENT` | `Cursor/3.4`                                  |
+| `CURSOR_USER_AGENT` | `Cursor/3.34.23`                              |
 
 由`open-sse/executors/base.ts::buildHeaders()`通过动态查找使用。**当提供者发布新的CLI版本时，请注意这些**—过时的UA字符串开始被视为过时的客户端而被拒绝。
+
+Kiro在`open-sse/shared/kiroIdentity.ts`中构建其身份（`KiroIDE-<version>-<machineId>`， machineId是帐户标识符的哈希值），并且仅当它指定比 pin 更新的Kiro IDE版本时，才在`open-sse/executors/kiro.ts`中应用`KIRO_USER_AGENT` 。要遵循Kiro版本下限提升，请设置`KIRO_IDE_VERSION` 。
 
 ## CLI 兼容模式开关（`.env.example` 第 13 节）
 

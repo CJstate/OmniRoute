@@ -78,7 +78,7 @@ const redis = new Redis(REDIS_URL, {
 
 - `maxRetriesPerRequest: null` + `retryStrategy` — je upřednostňován pro produkci, takže přechodné restarty Redis okamžitě nezdaří každý požadavek. Záložní funkce v paměti v `checkRateLimit()` absorbuje cestu selhání.
 - `lazyConnect: true` — se vyhýbá spouštěcí závislosti na tom, že Redis je spuštěno předtím, než server začne přijímat připojení.
-- `enableAutoPipelining: true` — omezuje zpáteční lety při souběžných kontrolách rychlostních limitů; výhodné při > 50 RPS na jedno připojení.
+- `enableAutoPipelining: true` — omezuje zpáteční lety pro souběžné kontroly rychlostního limitu; výhodné při > 50 RPS na jedno připojení.
 
 ### 2. Konfigurace serveru Redis (`redis.conf`)
 
@@ -102,15 +102,15 @@ hz 10                                # default; 100 for latency‑sensitive
 activedefrag yes                     # auto‑defragment when fragmentation >10%
 ```
 
-**Kompromis za `maxmemory-policy allkeys-lru`:** Položky auth cache mohou být vyřazeny pod tlakem paměti. Toto je bezpečné — `setCachedApiKey` se vždy znovu naplní při chybění a záložní SQLite je směrodatný. Skript Lua s omezovačem rychlosti vytváří malé klávesy, které mají krátkou životnost.
+**Kompromis za `maxmemory-policy allkeys-lru`:** Záznamy mezipaměti ověřování mohou být vyřazeny pod tlakem paměti. Toto je bezpečné — `setCachedApiKey` se vždy znovu naplní při chybění a záložní SQLite je směrodatný. Skript Lua s omezovačem rychlosti vytváří malé klíče, které mají krátkou životnost.
 
 ### 3. Docker Nastavení skládání
 
-Prod compose (`docker-compose.prod.yml`) používá `redis:8.6.2-alpine`. Přidat:
+Prod compose (`docker-compose.prod.yml`) používá `redis:8.8.5-alpine`. Přidat:
 
 ```yaml
 redis:
-  image: redis:8.6.2-alpine
+  image: redis:8.8.5-alpine
   command:
     [
       "redis-server",
@@ -183,13 +183,13 @@ flowchart LR
 
 ## Reference
 
-| Soubor                             | Účel                                                                        |
-| ---------------------------------- | --------------------------------------------------------------------------- |
-| `src/shared/utils/rateLimiter.ts`  | Primární klient Redis, skript omezení rychlosti Lua, záložní paměť v paměti |
-| `src/lib/db/apiKeys.ts`            | Záložní mezipaměť ověřování — Redis→SQLite                                  |
-| `src/lib/quota/redisQuotaStore.ts` | Samostatný klient Redis pro volitelné úložiště kvót                         |
-| `src/lib/quota/storeFactory.ts`    | Přepíná mezi ovladači kvót `sqlite` a `redis`                               |
-| `docker-compose.prod.yml`          | Prod Redis kontejner (obrázek `redis:8.6.2-alpine`)                         |
-| `.env.example`                     | dokumentace Redis env vars                                                  |
-| `src/app/api/local/redis/`         | API trasy pro dev kontejnerovou orchestraci                                 |
-| `bin/cli/commands/redis.mjs`       | CLI příkazy pro dev kontejnerovou orchestraci                               |
+| Soubor                             | Účel                                                            |
+| ---------------------------------- | --------------------------------------------------------------- |
+| `src/shared/utils/rateLimiter.ts`  | Primární klient Redis, skript limitu sazby Lua, záloha v paměti |
+| `src/lib/db/apiKeys.ts`            | Záložní mezipaměť ověřování — Redis→SQLite                      |
+| `src/lib/quota/redisQuotaStore.ts` | Samostatný klient Redis pro volitelné úložiště kvót             |
+| `src/lib/quota/storeFactory.ts`    | Přepíná mezi ovladači kvót `sqlite` a `redis`                   |
+| `docker-compose.prod.yml`          | Prod Redis kontejner (obrázek `redis:8.8.5-alpine`)             |
+| `.env.example`                     | dokumentace Redis env vars                                      |
+| `src/app/api/local/redis/`         | API trasy pro dev kontejnerovou orchestraci                     |
+| `bin/cli/commands/redis.mjs`       | CLI příkazy pro dev kontejnerovou orchestraci                   |

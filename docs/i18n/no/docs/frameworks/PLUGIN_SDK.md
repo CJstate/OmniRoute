@@ -62,6 +62,8 @@ onRequest: (ctx) => {
 };
 ```
 
+Et krokresultat er en lapp med fast omfang. `stream` beholder alltid verdien forespørselen ble innrømmet med, så en hook kan ikke bytte en samtale mellom streaming og ikke-streaming. En krok som endrer `model` kontrolleres igjen mot API nøkkelens modellregler: en modell nøkkelen kan bruke brukes, og en modell nøkkelen ikke kan bruke blokkerer forespørselen med merket 403 `plugin_block` (logglinjen `plugin_body_patch_denied` registrerer den). En forespørsel uten API nøkkel, eller en nøkkel uten modellregel, er ikke begrenset. Meldinger og prøvefelt kan fortsatt endres.
+
 ### `addMetadata(metadata): PluginResult`
 
 Legg ved metadata til forespørselskonteksten.
@@ -183,7 +185,11 @@ Felttyper: `string`, `number`, `boolean`, `select`
 
 Feltalternativer: `default`, `min`, `max`, `enum`, `description`
 
-Konfigurasjonsverdier lagres i databasen og er tilgjengelige via konfigurasjonssiden i kontrollpanelet.
+Konfigurasjonsverdier opprettholdes i databasen og er tilgjengelige via dashbordkonfigurasjonssiden.
+
+En disk-installert plugin mottar sin egen konfigurasjon som `ctx.config` på hver hook: `configSchema` standardene overstyres av de lagrede verdiene, lest ved samtaletidspunkt. `onResponse` kalles som `(ctx, response)` og `onError` som `(ctx, error)`, med `error` redusert til `{ name, message }`; begge verdiene er også tilgjengelige som `ctx.response` og `ctx.error`.
+
+Det `onRequest` skriver til `ctx.metadata`, returnert eller ikke, er synlig for `onResponse` og `onError` for samme klientforespørsel, inkludert et failover-forsøk som hopper over `onRequest`. Stream-completion-hendelsen har ingen metadata: korreler den med `requestId`.
 
 ## Innebygde hendelser
 

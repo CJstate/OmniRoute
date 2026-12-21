@@ -229,34 +229,34 @@ Vigezo vinavyohusiana vya mazingira:
 docker compose up -d --scale redis=0
 ```
 
-## Compose ya Uzalishaji
+## Uzalishaji Tunga
 
-Kwa picha-tuli ya uzalishaji iliyotengwa inayoendeshwa sambamba na mazingira ya usanidi, tumia `docker-compose.prod.yml`.
+Kwa taswira ya uzalishaji iliyotengwa inayoendeshwa pamoja na dev, tumia `docker-compose.prod.yml`.
 
-| Maelezo                           | Thamani                                                                               |
-| --------------------------------- | ------------------------------------------------------------------------------------- |
-| Faili                             | `docker-compose.prod.yml`                                                             |
-| Mlango chaguo-msingi wa dashibodi | `PROD_DASHBOARD_PORT=20130` (umelinganishwa na `${DASHBOARD_PORT:-20128}` ya ndani)   |
-| Mlango chaguo-msingi wa API       | `PROD_API_PORT=20131`                                                                 |
-| Taswira                           | `omniroute:prod` (imejengwa kutoka lengo la `runner-cli`)                             |
-| Kontena la Redis                  | `omniroute-redis-prod` (`redis:8.6.2`, juzuu maalum ya `redis-prod-data`)             |
-| Juzuu ya data                     | `omniroute-prod-data` (imepewa jina, huhifadhiwa katika ujenzi upya)                  |
-| Ukaguzi wa afya                   | `node healthcheck.mjs` + `redis-cli ping`, huku `depends_on` ikitegemea afya ya Redis |
+| Maelezo                          | Thamani                                                                                  |
+| -------------------------------- | ---------------------------------------------------------------------------------------- |
+| Faili                            | `docker-compose.prod.yml`                                                                |
+| Mlango chaguomsingi wa dashibodi | `PROD_DASHBOARD_PORT=20130` (iliyopangwa kwa `${DASHBOARD_PORT:-20128}` ya ndani)        |
+| Lango chaguo-msingi API          | `PROD_API_PORT=20131`                                                                    |
+| Picha                            | `omniroute:prod` (iliyojengwa kutoka kwa lengo la `runner-cli` )                         |
+| chombo cha Redis                 | `omniroute-redis-prod` (`redis:8.8.5`, kiasi cha `redis-prod-data` kilichotolewa)        |
+| Kiasi cha data                   | `omniroute-prod-data` (iliyopewa jina, iliendelea katika ujenzi upya)                    |
+| Vipimo vya afya                  | `node healthcheck.mjs` + `redis-cli ping`, na `depends_on` iliyofungwa kwenye Redis afya |
 
 Jinsi ya kutumia:
 
 ```bash
-# Jenga na uanzishe mfumo wa uzalishaji
+# Build & start the production stack
 docker compose -f docker-compose.prod.yml up -d --build
 
-# Tiririsha kumbukumbu
+# Stream logs
 docker compose -f docker-compose.prod.yml logs -f
 
-# Zima mfumo (hifadhi juzuu)
+# Tear down (keep volumes)
 docker compose -f docker-compose.prod.yml down
 ```
 
-Mfumo wa uzalishaji huendeshwa sambamba na compose ya usanidi (majina ya makontena, milango na juzuu ni tofauti), kwa hivyo unaweza kuendelea kufanya maboresho ndani ya mazingira yako huku uzalishaji ukiendelea kufanya kazi.
+Rafu ya bidhaa inaendeshwa sambamba na utunzi wa usanidi (majina ya kontena, bandari, na ujazo tofauti), kwa hivyo unaweza kuendelea kurudia ndani wakati uzalishaji ukisalia.
 
 ## Hatua za Dockerfile
 

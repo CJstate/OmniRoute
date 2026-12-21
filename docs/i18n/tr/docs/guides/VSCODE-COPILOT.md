@@ -12,7 +12,7 @@
 | **Yükle ( VSX açın)** | [Open VSX](https://open-vsx.org/extension/diegosouzapw/omnicopilot) — uyumlu dil modeli sağlayıcısı ve sohbet APIs gerektirir |
 | **Kaynak / sorunlar** | [github.com/cheaper-inference/OmniCopilot](https://github.com/cheaper-inference/OmniCopilot) (MIT)                            |
 | **Gereklilikler**     | VS Kodu 1.104 + ( GitHub oturum açma veya Copilot planı olmadan kullanmak için 1.122 + )                                      |
-| **Güncel sürüm**      | OmniCopilot v1.5.3 her iki mağazada da (2026/11/29 yayınlandı)                                                                |
+| **Güncel sürüm**      | OmniCopilot v1.5.5 her iki mağazada da (13.12.2026'da yayınlandı)                                                             |
 
 Anlık görüntüyü açık olarak sakla** 2026-12-02 ( UTC)** , mevcut sürüm:** 54.469 Marketplace yüklemesi** Ve** 23.856 Açık VSX indirmesi** . Bunlar, birleşik kullanıcı sayısı değil, farklı mağaza metrikleridir. Kaynaklar: [Pazaryeri](https://marketplace.visualstudio.com/items?itemName=diegosouzapw.omnicopilot) ve [Open VSX API](https://open-vsx.org/api/diegosouzapw/omnicopilot/latest).
 

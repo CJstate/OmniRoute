@@ -36,7 +36,7 @@ OmniRoute/
 └── (root files — see below)
 ```
 
-Lokale, genererte eller private stier (alle gitignored, aldri forpliktet, ikke beskrevet nærmere):
+Lokale, genererte eller private stier (alle gitignorert, aldri forpliktet, ikke beskrevet nærmere):
 
 ```
 node_modules/            # npm dependencies
@@ -491,9 +491,8 @@ Gatebeholdning og retningslinjer: [QUALITY_GATES.md](QUALITY_GATES.md).
 | `quality/eslint-suppressions.json`       | Frosne ESLint -undertrykkelser brukt av `npm run lint`                                                                   |
 | `quality/gate-manifest.json`             | Portmanifest sjekket av `scripts/quality/gate-manifest.mjs`                                                              |
 | `quality/vitest-exclusions.json`         | Karantenebeholdning for `vitest.quarantine.config.ts`                                                                    |
-| `quality/skill-templates/`               | Kanoniske SKILL.md -maler sjekket av `scripts/quality/check-skill-contract.mjs`                                          |
 | `quality/release-acceptance.schema.json` | Bevisskjema for utgivelsesgodkjenning — se [QUALITY_EVIDENCE_CONTRACT.md](QUALITY_EVIDENCE_CONTRACT.md)                  |
-| `release/`                               | Endringsloggavstemminger og wreq-js native manifest, lisensbeholdning og merknader                                       |
+| `release/`                               | Endringsloggavstemminger og wreq-js native manifest, lisensinventar og merknader                                         |
 
 ## `changelog.d/` — endringsloggfragmenter
 

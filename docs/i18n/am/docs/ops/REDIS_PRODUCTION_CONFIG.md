@@ -109,15 +109,15 @@ hz 10                                # default; 100 for latency‑sensitive
 activedefrag yes                     # auto‑defragment when fragmentation >10%
 ```
 
-**`maxmemory-policy allkeys-lru` ግብይት፡-** የማረጋገጫ መሸጎጫ ግቤቶች በማህደረ ትውስታ ግፊት ሊባረሩ ይችላሉ። ይህ ደህንነቱ የተጠበቀ — `setCachedApiKey` ሁልጊዜ በ miss ላይ እንደገና ይሞላል፣ እና የ SQLite ውድቀት ስልጣን ነው። ተመን-ገደብ Lua ስክሪፕት በንድፍ ለአጭር ጊዜ የሚቆዩ ትናንሽ ቁልፎችን ይፈጥራል።
+**ለ `maxmemory-policy allkeys-lru` ሽያጭ** የማረጋገጫ መሸጎጫ ግቤቶች በማህደረ ትውስታ ግፊት ሊባረሩ ይችላሉ። ይህ ደህንነቱ የተጠበቀ — `setCachedApiKey` ሁልጊዜ በ miss ላይ እንደገና ይሞላል፣ እና የ SQLite ውድቀት ስልጣን ነው። ተመን-ገደብ Lua ስክሪፕት በንድፍ ለአጭር ጊዜ የሚቆዩ ትናንሽ ቁልፎችን ይፈጥራል።
 
 ### 3. Docker ቅንብሮችን ጻፍ
 
-ፕሮድ አዘጋጅ (`docker-compose.prod.yml`) `redis:8.6.2-alpine` ይጠቀማል። አክል፡
+ፕሮድ አዘጋጅ (`docker-compose.prod.yml`) `redis:8.8.5-alpine` ይጠቀማል። አክል፡
 
 ```yaml
 redis:
-  image: redis:8.6.2-alpine
+  image: redis:8.8.5-alpine
   command:
     [
       "redis-server",
@@ -140,7 +140,7 @@ redis:
 
 ### 4. ባለብዙ-አብነት / ልኬት ግምት
 
-**ነጠላ Redis ለሁሉም ቅጂዎች** — የዋጋ-ገደብ Lua ስክሪፕት በአንድ ባለ ስልጣን ቁልፍ ቦታ ላይ ይወሰናል። ከቅጂዎች በስተጀርባ ያሉ በርካታ Redis ምሳሌዎች ንፁህነትን ያጣሉ እና በጀቱን በእጥፍ ይጨምራሉ። ለሁሉም የመተግበሪያ ቅጂዎች ነጠላ Redis (ወይም Redis Sentinel cluster with failover) ይጠቀሙ።
+**ነጠላ Redis ለሁሉም ቅጂዎች** — የዋጋ-ገደብ Lua ስክሪፕት በአንድ ባለ ስልጣን ቁልፍ ቦታ ላይ ይወሰናል። ከቅጂዎች በስተጀርባ ያሉ በርካታ Redis ምሳሌዎች ንፁህነትን ያጣሉ እና በጀቱን በእጥፍ ይጨምራሉ። ለሁሉም የመተግበሪያ ቅጂዎች አንድ ነጠላ Redis (ወይም Redis Sentinel cluster with failover) ይጠቀሙ።
 
 **የግንኙነት ብዛት፡-** እያንዳንዱ መተግበሪያ ቅጂ ይከፈታል።** 2 TCP ግንኙነቶች** ወደ Redis (ተመን ገዥ ደንበኛ + የኮታ መደብር ደንበኛ)። በ10 ድግግሞሽ → 20 ግንኙነቶች፣ በነባሪ Redis ምሳሌ 10k የግንኙነት ጣሪያ ውስጥ።
 
@@ -196,7 +196,7 @@ flowchart LR
 | `src/lib/db/apiKeys.ts`            | Auth cache — Redis→SQLite fallback                |
 | `src/lib/quota/redisQuotaStore.ts` | ለአማራጭ የኮታ መደብር የተለየ Redis ደንበኛ                    |
 | `src/lib/quota/storeFactory.ts`    | `sqlite` እና `redis` ኮታ ነጂዎች መካከል ይቀያየራል።          |
-| `docker-compose.prod.yml`          | Prod Redis መያዣ (ምስል `redis:8.6.2-alpine`)         |
+| `docker-compose.prod.yml`          | Prod Redis መያዣ (ምስል `redis:8.8.5-alpine`)         |
 | `.env.example`                     | Redis env vars ሰነድ                                |
 | `src/app/api/local/redis/`         | API መስመሮች ለ dev ኮንቴነር ኦርኬስትራ                      |
-| `bin/cli/commands/redis.mjs`       | CLI ለ dev ኮንቴነር ኦርኬስትራ ያዛል                        |
+| `bin/cli/commands/redis.mjs`       | CLI ለዴቭ ኮንቴይነር ኦርኬስትራ ያዛል                         |

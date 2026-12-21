@@ -4,7 +4,7 @@
 
 ---
 
-> Model Context Protocol server sa 110 alata za rutiranje, keš memoriju, kompresiju, memoriju, vještine, proxy, bazen, radar i operacije izvora konteksta.
+> Model Context Protocol server sa 129 alata za rutiranje, keš memoriju, kompresiju, memoriju, vještine, proxy, bazen, radar i operacije izvora konteksta.
 >
 > Izvor istine: `open-sse/mcp-server/server.ts` računa** 110 jedinstvenih alata** sa `countUniqueMcpTools()`: 45 kanonskih definicija (uključujući šest alata životnog ciklusa CCR, trio agent-skills, `omniroute_radar_catalog` i `omniroute_x_search`), plus memorija (3), vještine (4), GitHub vještine (3), pool (6), gamifikacija (8), dodaci (8), Notion (6), Obsidian dva alata za kompresiju (22), lokalni alati za kompresiju (22).
 
@@ -51,6 +51,8 @@ Aktivni HTTP transport (`sse` ili `streamable-http`) se bira postavkom `mcpTrans
 
 ### Daljinski pristup (zaobilaznica za upravljanje opsegom)
 
+[Imovina i alati za igre Rosebud](../providers/ROSEBUD.md) zahtijevaju vjerodajnice za upravljanje i lokalnog ili LAN pozivaoca. Primjenjuju se i API ključna ograničenja.
+
 `/api/mcp/*` je u LOCAL_ONLY nivou (`src/server/authz/routeGuard.ts`). Zaštita rute prepoznaje povratnu petlju i pouzdane privatne LAN kolege. Drugi klijenti mogu doći do transporta kada je konfigurirani `/api/mcp/` bypass omogućen i oni predstavljaju `Authorization: Bearer <api-key>` sa `mcp:connect`, `manage` ili `admin`. Provjerena sesija kontrolne ploče također može zadovoljiti ovo zaobilaženje.
 
 Za udaljenog klijenta samo za MCP, odobrite `mcp:connect` plus opseg alata koji su mu potrebni; na primjer, `mcp:connect` i `read:health` dozvoljavaju povezivanje i pozivanje `omniroute_get_health`. Sam opseg veze ne odobrava rad alata. Provjere opsega alata su obavezne za HTTP/SSE ključeve bez `manage` ili `admin`, bez obzira na `OMNIROUTE_MCP_ENFORCE_SCOPES`.
@@ -77,7 +79,7 @@ Nakon provjere autentičnosti, svaki zahtjev za `/api/mcp/*` — transport i rut
 
 - **Nema `Origin` zaglavlja** → dozvoljeno. Klijenti OmniRoute CLI, SDK i IDE ga ne šalju.
 - **Dozvoljeno `Origin`** → `localhost`, `127.0.0.1` ili `[::1]` na bilo kojem portu, ili OmniRoute-ovo vlastito javno porijeklo: `OMNIROUTE_PUBLIC_BASE_URL` / `NEXT_PUBLIC_BASE_URL` / `NEXT_PUBLIC_APP_URL`, proslijeđeno porijeklo pouzdanog obrnutog proxyja (`OMNIROUTE_TRUST_PROXY`, samo kada nije postavljena baza URL ) ili direktni loopback/LAN IP host. Samo `Host` zaglavlje nikada ne čini izvor pouzdanim.
-- **Bilo koji drugi `Origin`, uključujući `null`** → `403` sa JSON-RPC tijelom greške: `id: null`, `error.code: -32000`, `error.data.code: "INVALID_ORIGIN"`. Sesija kontrolne table koja predstavlja važeći CSRF token je i dalje prihvaćena, kao i za druge zapise na kontrolnoj tabli.
+- **Bilo koji drugi `Origin`, uključujući `null`** → `403` s tijelom greške JSON-RPC: `id: null`, `error.code: -32000`, `error.data.code: "INVALID_ORIGIN"`. Sesija kontrolne table koja predstavlja važeći CSRF token je i dalje prihvaćena, kao i za druge zapise na kontrolnoj tabli.
 
 MCP klijent pretraživača koji služi iza obrnutog proxyja treba `OMNIROUTE_PUBLIC_BASE_URL`; ne postoji lista dozvoljenih za drugo porijeklo. CORS preflight (`OPTIONS`) nije provjeren porijekla; zahtjev koji slijedi je.
 
@@ -424,7 +426,7 @@ MCP alat, prompt i registri resursa mogu komprimirati opise u registration/list 
 
 Kompresija opisa smanjuje metapodatke svakog alata;** smanjenje kardinalnosti alata** ide korak dalje smanjenjem _koliko_ alata je uopće najavljeno. Oglašavanje manjeg broja alata u manifestu `tools/list` smanjuje trošak tokena po zahtjevu koji klijentov model plaća za katalog alata (kompresija "sloja 5"). Implementacija je čisti filter bez stanja u `open-sse/mcp-server/toolCardinality.ts` (`reduceToolManifest`), povezan u registracionu petlju u `createMcpServer()` (`open-sse/mcp-server/server.ts`).
 
-**Omogući, podrazumevano isključeno.** Filter se pokreće samo kada je postavljena barem jedna od dvije varijable okruženja; sa nijednim setom, svih 110 alata je najavljeno nepromijenjeno.
+**Omogući, podrazumevano isključeno.** Filter se pokreće samo kada je postavljena barem jedna od dvije varijable okruženja; sa nijednim setom, svih 129 alata je najavljeno nepromijenjeno.
 
 | Varijabilna      | Mode                                                                                      |
 | :--------------- | :---------------------------------------------------------------------------------------- |

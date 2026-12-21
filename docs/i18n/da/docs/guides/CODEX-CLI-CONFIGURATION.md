@@ -482,10 +482,10 @@ I en interaktiv session:
 
 To OmniRoute standardindstillinger kan lydløst sabotere Codex CLI sessioner på flere timer. En Codex CLI indstilling — er heller ikke live på OmniRoute siden. Brugere, der migrerer en konfiguration fra upstream-proxyer, der fastgør konti og deaktiverer inaktive cutoffs, rammer ofte begge og konkluderer, OmniRoute "ikke kan opretholde en lang session."
 
-| Symptom                                                                                | Sandsynlig årsag                                                            | Knop                     |
-| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------ |
-| Session bliver ved med at skifte konti / prompt-cache-kontinuitet går tabt mellem ture | Sessionsaffinitet TTL er `0` (deaktiveret)                                  | `sessionAffinityTtlMs`   |
-| Forbindelsen dør midt i ræsonnementet uden nogen klient-vendt prompt                   | Stream inaktiv vagthund affyret efter 10 minutter uden nogen opstrøms chunk | `STREAM_IDLE_TIMEOUT_MS` |
+| Symptom                                                                                | Sandsynlig årsag                                                      | Knop                     |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------ |
+| Session bliver ved med at skifte konti / prompt-cache-kontinuitet går tabt mellem ture | Sessionsaffinitet TTL er `0` (deaktiveret)                            | `sessionAffinityTtlMs`   |
+| Forbindelsen dør midt i ræsonnementet uden nogen klient-vendt prompt                   | Stream inaktiv vagthund affyret efter 10 minutter uden opstrøms chunk | `STREAM_IDLE_TIMEOUT_MS` |
 
 Relaterede diskussioner: [#7126](https://github.com/cheaper-inference/OmniRoute/discussions/7126) (lange opgave falder), [#5718](https://github.com/cheaper-inference/OmniRoute/discussions/5718) (hvorfor affinitet deaktiveres som standard). Sporing: [#7287](https://github.com/cheaper-inference/OmniRoute/issues/7287).
 
@@ -500,9 +500,11 @@ Relaterede diskussioner: [#7126](https://github.com/cheaper-inference/OmniRoute/
 
 > Omdøbt i #7274 fra Codex-only `codexSessionAffinityTtlMs`. Den ældre nøgle accepteres stadig som et skrivebeskyttet alias; nye konfigurationer skal bruge `sessionAffinityTtlMs`. Affinitet gælder nu** enhver** udbyder når TTL er over `0`, ikke kun Codex — se [`docs/architecture/RESILIENCE_GUIDE.md`](../architecture/RESILIENCE_GUIDE.md) → Sessionsaffinitet.
 
+> **Qoder og andre udbydere.** Indstillingen er global, og pinkoden beholdes pr. udbyder, så en TTL over `0` beholder også en Qoder konto i én session. OmniRoute tager sessionsnøglen fra en sessionsoverskrift (`x-session-id`, `x-codex-session-id`, `x-omniroute-session`, `x-claude-code-session-id`), fra body (`metadata.session_id`, `conversation_id`, `session_id`, `prompt_cache_key`), eller ellers fra en hash af den første brugermeddelelse. Med TTL på `0` (standardindstillingen), kan en combo sende hver tur til en anden Qoder konto, og en tur, der flytter til en anden konto, mister prompt-cachen for den første. På PAT transporten starter OmniRoute en ny `qodercli` -proces for hver anmodning, så affinitet beholder kontoen, men ikke en Qoder klientsession. Se [Qoder i udbydervejledningen](../getting-started/PROVIDERS-GUIDE.md#qoder-choose-the-credential-transport).
+
 **Hvad går i stykker, når den forbliver på 0**
 
-Hver tur i en Codex samtale med flere sving rutes uafhængigt af den aktive kombinationsstrategi og kan lande på en** forskellig konto pr. tur** . Det bryder upstream session / prompt-cache kontinuitet. OmniRoute konsulterer kun Codex -sessionsoverskrifter (`x-codex-session-id` / `x-session-id` / `x-omniroute-session`) og kropsfelter såsom `prompt_cache_key` / `session_id`, når TTL er større end `0` (`extractSessionAffinityKey` i `src/sse/services/auth.ts`).
+Hver tur i en Codex samtale med flere sving rutes uafhængigt af den aktive kombinationsstrategi og kan lande på en** forskellig konto per tur** . Det bryder upstream session / prompt-cache kontinuitet. OmniRoute konsulterer kun Codex -sessionsoverskrifter (`x-codex-session-id` / `x-session-id` / `x-omniroute-session`) og kropsfelter såsom `prompt_cache_key` / `session_id`, når TTL er større end `0` (`extractSessionAffinityKey` i `src/sse/services/auth.ts`).
 
 **Anbefales til en enkelt opgave på flere timer**
 
@@ -524,7 +526,7 @@ Tilvalget er bevidst: Deaktivering af affinitet favoriserer belastningsbalanceri
 
 En Codex -ræsonnement / værktøjsvending, der forbliver tavs i mere end 10 minutter med** ingen rigtig opstrøms chunk** er tvangslukket af SSE tomgangsvagthunden (`open-sse/utils/stream.ts`). Klienten ser ofte en blottet forbindelse drop — matching "stoppet automatisk uden nogen meddelelse."
 
-Kritiske detaljer: OmniRoute syntetiske SSE** hjertebanken nulstilles ikke** det ledige ur. Kun en rigtig opstrøms kropsdel opdaterer `lastChunkTime`. En stille model, der stadig "tænker", ser fra vagthundens synspunkt identisk ud med en stoppet opstrøms.
+Kritiske detaljer: OmniRoute syntetiske SSE** hjertebanken nulstilles ikke** det ledige ur. Kun en rigtig opstrøms kropsdel opdaterer `lastChunkTime`. En stille model, der stadig "tænker", ser ud fra vagthundens synspunkt identisk med en gået i stå opstrøms.
 
 Relateret Undici-kroppsinaktivitet: `FETCH_BODY_TIMEOUT_MS` (standard til den samme 10-minutters baseline; `0` deaktiverer den). For streaming dækker `FETCH_TIMEOUT_MS` kun forbindelsesopsætning / første overskrifter —, når streamen er aktiv, er stallene styret af `STREAM_IDLE_TIMEOUT_MS` og `FETCH_BODY_TIMEOUT_MS`.
 

@@ -335,6 +335,12 @@ const strategy = getCacheAwareStrategy("aggressive", ctx);
 
 OpenRouter仅算作`anthropic/*`模型的缓存提供程序： Claude代码请求保留其`cache_control`断点（最多 4 个），并且防护措施保护前缀，而其他所有OpenRouter系列（`openai/`、 `google/`、 `qwen/`等）保持剥离且不受防护。
 
+#### 前缀稳定性（滚动断点）
+
+提供者通过内容匹配缓存的前缀，而不是通过断点所在的位置—而是断点决定缓存哪个前缀**根本不**。当客户端每次移动其断点时（Claude代码标记倒数第二条消息），在标记块上表现不同的转换会产生一个主体，其早期消息随着标记的前进而变化。然后，提供程序仅匹配仍与— （通常是系统提示符—匹配的最后一个断点，并重新计费之后的所有内容。
+
+Compression therefore has to stay a **pure function of the content**: `cache_control` is metadata that is carried through untouched, never a reason to skip a block. That rule binds the per-message engines; `session-dedup` (content already sent this session), `read-lifecycle` (only after a later read/write touches the same path) and progressive aging (turn distance) are not functions of the message alone, which is why those ids are outside the deterministic memo whitelist (`open-sse/services/compression/resultMemo.ts:59`). `open-sse/services/compression/engines/rtk/index.ts` compresses a marked `tool_result` exactly like an unmarked one for this reason (regression: `tests/unit/compression/rtk-cache-control-preserve.test.ts`), and the live zone (`liveZone.ts`) enforces the same rule one level up by reusing a frozen, byte-stable prefix and overlaying only the current request's markers.
+
 ### 渐进式老化
 
 长时间的对话会积累许多消息轮次，但较旧的轮次变得不那么相关。 `progressiveAging.ts`模块**根据转弯距离降低消息质量**（从对话结束开始测量的距离）。使用附带的默认值（`verbatim: 2, light: 2, moderate: 3`）：
@@ -428,7 +434,7 @@ Caveman输出模式是**选择加入**。打开压缩（`enabled: true`，压缩
 
 `applyOutputStyles()` (`open-sse/services/compression/outputStyles/apply.ts`) 根据目录解析选择（未知 id 和区域设置不匹配的样式将被删除，绝不会出现错误；解析为无样式的选择不会使正文保持不变，作为`no_styles`跳过），按目录顺序连接所选指令，附加边界子句**一次**（加上安全子句`SAFETY_BOUNDARIES`或其翻译，当选择`less-code`或`ponytail`时），并使用单个幂等性标记（`[OmniRoute Output Styles]`）启动块，因此重新应用是无操作的。当解析的语言（请参阅下面的语言选择）有翻译时，将注入本地化指令而不是英语。
 
-在具有非空`messages`数组的正文上，幂等性检查在内容旁路之前运行：当`[OmniRoute Output Styles]`标记已位于顶级`system`字段（字符串或内容块数组）中或包含字符串内容的系统消息中时，正文将保持不变，如`already_applied`并且不运行关键字检查。否则，内容旁路（ `open-sse/services/compression/outputMode.ts`中的`shouldBypassCavemanOutputMode()` ）会检查最后三个消息的文本，无论它们的作用是什么，并在该文本与其安全性、不可逆操作或澄清关键字或顺序敏感序列匹配时跳过整个回合的样式： `first`、 `then`、 `after that`、 `before`、 `rollback`或`backup`后跟`delete`、 `drop`、 `migrate`、 `deploy`或`release`的 240 个字符内。旁路运行时**自动清晰度绕过**切换（`cavemanOutputMode.autoClarity`，默认情况下打开）打开；关闭该开关会跳过关键字检查。
+在具有非空`messages`数组的正文上，幂等性检查在内容旁路之前运行：当`[OmniRoute Output Styles]`标记已位于顶级`system`字段（字符串或内容块数组）中或包含字符串内容的系统消息中时，正文将保持不变，如`already_applied`并且不运行关键字检查。否则，内容旁路（ `open-sse/services/compression/outputMode.ts`中的`shouldBypassCavemanOutputMode()` ）会检查最后三个消息的文本，无论它们的作用是什么，并在该文本与其安全性、不可逆操作或澄清关键字或顺序敏感序列匹配时跳过整个回合的样式： `first`、 `then`、 `after that`、 `before`、 `rollback`或`backup`后跟`delete`、 `drop`、 `migrate`、 `deploy`或`release`的 240 个字符内。旁路运行时**自动清晰度绕过**切换（`cavemanOutputMode.autoClarity`，默认情况下打开）打开；关闭开关会跳过关键字检查。
 
 当旁路允许转弯时， `placeSystemInstruction()` （同一文件）永远不会创建新的`messages[0]`，将该块放置在它找到的第一个块中：
 
@@ -437,7 +443,7 @@ Caveman输出模式是**选择加入**。打开压缩（`enabled: true`，压缩
 3. 第一条带有字符串内容的后续系统消息：该块附加在其文本之后。
 4. 以上都不是：该块在`messages`末尾进入新的系统消息。
 
-在没有`messages`数组（或空数组）的主体上，不会运行任何内容旁路，并且不会参考顶级`system`字段。该块将附加在字符串`instructions`字段的文本之后，除非该字段已包含`[OmniRoute Output Styles]`标记，在这种情况下，正文将保持不变，如`already_applied`。当主体没有字符串`instructions`字段但包含`input` （字符串或数组）时，该块将变为`instructions`，替换该字段保存的任何非字符串值。既没有字符串`instructions`字段也没有字符串或数组`input`的主体保持不变并作为`no_messages`跳过。
+在没有`messages`数组（或空数组）的主体上，不会运行任何内容旁路，并且不会参考顶级`system`字段。该块将附加在字符串`instructions`字段的文本之后，除非该字段已包含`[OmniRoute Output Styles]`标记，在这种情况下，正文将保持不变，如`already_applied`。当主体没有字符串`instructions`字段但带有`input` （字符串或数组）时，该块将变为`instructions`，替换该字段保存的任何非字符串值。既没有字符串`instructions`字段也没有字符串或数组`input`的主体保持不变并作为`no_messages`跳过。
 
 #### 如何启用
 
@@ -454,7 +460,7 @@ Caveman输出模式是**选择加入**。打开压缩（`enabled: true`，压缩
 
 向后兼容：当`outputStyles`为空时，旧的`cavemanOutputMode.enabled`设置映射到`cavemanOutputMode.intensity`处的`terse-prose` 。然后该块以`[OmniRoute Output Styles]`标记开始，旧的`applyCavemanOutputMode()`注入器在其中写入`[OmniRoute Caveman Output Mode]`。在标记下方，文本与 en、pt-BR、es、de、fr、it、ru、id 和 vi 中的遗留注入相匹配；在 ja 和 zh 中，它在边界子句之前带有一个额外的空格。 `terse-prose`翻译为 pt-BR、es、de、fr、it、ru、zh、ja、id 和 vi，因此解析语言为`hu`的请求将获取旧注入器使用匈牙利语文本的英语文本。
 
-输出样式语言选择（`resolveOutputStyleLanguage()` in `outputStyles/apply.ts`）：启用`languageConfig.enabled`时， `autoDetect`对请求的`messages`数组中包含文本（字符串内容或其内容部分的`text` ）的最新用户消息进行采样，并在其上运行 Caveman 引擎的检测器 (`detectCompressionLanguage()`)。对于包含汉字但不包含假名的文本，检测器返回`zh` ；否则，它将返回`it`、 `pt-BR`、 `es`、 `de`、 `fr`、 `ru`、 `ja`、 `hu`和`id`中具有最多提示匹配的一个，而`en`当没有匹配的—文本时，它无法分类得到英语，从不`defaultLanguage`，并且`vi`永远不会被检测到，尽管样式附带`vi`文本。响应API主体保持在`input`中，它没有被采样，所以它得到`defaultLanguage`，然后是英语。当`messages`中没有用户消息包含文本或`autoDetect`关闭时，先应用`defaultLanguage` ，然后应用英语。 `languageConfig.enabled`关闭时，语言为英语—除非压缩组合应用于请求（分配给请求的路由组合的组合，或默认压缩组合chatCore回退到内置堆叠管道）：应用组合将为该请求打开`languageConfig.enabled`并从组合的语言包设置`defaultLanguage` （如果它是组合的包之一，则保存的值，否则组合的第一个包，默认为`en`），而保存的`autoDetect` （默认情况下打开）仍然适用。 Caveman 输入引擎为每个文本部分选择不同的规则包语言— ，并且在自动检测关闭的情况下，在`enabledPacks`上进行门控。
+输出样式语言选择（`resolveOutputStyleLanguage()` in `outputStyles/apply.ts`）：启用`languageConfig.enabled`时， `autoDetect`对请求的`messages`数组中包含文本（字符串内容或其内容部分的`text` ）的最新用户消息进行采样，并在其上运行 Caveman 引擎的检测器 (`detectCompressionLanguage()`)。对于包含汉字且不含假名的文本，检测器返回`zh` ；否则，它将返回`it`、 `pt-BR`、 `es`、 `de`、 `fr`、 `ru`、 `ja`、 `hu`和`id`中具有最多提示匹配的一个，而`en`当没有匹配的—文本时，它无法分类得到英语，从不`defaultLanguage`，并且`vi`永远不会被检测到，尽管样式附带`vi`文本。响应API主体保持在`input`中，它没有被采样，所以它得到`defaultLanguage`，然后是英语。当`messages`中没有用户消息包含文本或`autoDetect`关闭时，先应用`defaultLanguage` ，然后应用英语。 `languageConfig.enabled`关闭时，语言为英语—除非压缩组合应用于请求（分配给请求的路由组合的组合，或默认压缩组合chatCore回退到内置堆叠管道）：应用组合将为该请求打开`languageConfig.enabled`并从组合的语言包设置`defaultLanguage` （如果它是组合的包之一，则保存的值，否则组合的第一个包，默认为`en`），而保存的`autoDetect` （默认情况下打开）仍然适用。 Caveman 输入引擎为每个文本部分选择不同的规则包语言— ，并且在自动检测关闭的情况下，在`enabledPacks`上进行门控。
 
 样式×语言矩阵由`tests/unit/compression/output-styles-i18n-matrix.test.ts`固定：每个目录样式都需要测试的`BASELINE_LANGUAGES`中的一个条目；非语言环境门控的样式必须提供 pt-BR 翻译（语言环境门控`terse-cjk`不受此规则约束），除非它列在`KNOWN_ENGLISH_ONLY`中，它可能只包含根本没有翻译的样式—列出的具有任何翻译的样式无法通过测试；当样式丢失其`BASELINE_LANGUAGES`条目列出的语言时，该样式将无法通过测试。要添加样式，请参阅[EXTENDING_COMPRESSION.md](./EXTENDING_COMPRESSION.md#adding-an-output-style) 。
 
@@ -468,7 +474,7 @@ Caveman输出模式是**选择加入**。打开压缩（`enabled: true`，压缩
 4. **`json`** ：以`{`或`[`开头（可选空格之后）并解析的超过 2,000 个字符的JSON负载被总结为：超过 7 个项目的数组保留其前 5 个和最后 2 个项目及其总数，对象保留其前 20 个键，每个嵌套对象或数组值替换为`{…N keys}`占位符（对于数组，N 是其长度）和`_remaining_<N>_keys`标记，对超过前 20 个的键进行计数。值被整个复制，因此 20 个或更少的键且没有嵌套值的对象只会重新缩进—一个缩小的对象会获得字符并保持不变。
 5. **`errorMessage`** ：在任何位置和任何字母大小写下包含`error:`、 `error ` （后跟一个空格的单词，如`no error found`）、 `[error]`、 `exception:`、 `exception `、 `[exception]`或`traceback`的输出保留其第一行、接下来的 10 行和最后 3 行，并用`… [N frames elided] …`标记代替它们之间的行。仅当第一行后面有超过 13 行时，标记才会出现，因此 14 行或更少的错误输出不会缩短（在 12 或 13 行时，最后 3 行重复行已经保留）。
 
-一个策略匹配后，即使是没有保存任何内容的策略，后面的策略也不会被尝试。当匹配策略未保存估计标记（长度÷ 4，向上舍入） — ，例如 25 行或更少的类似代码的文件，或者包含 7 个或更少—超过 2,000 个字符的JSON数组，激进引擎将保留原始工具结果：当`saved`为 0 或更低时，调用者（`compressAggressive()`和`compressAnthropicToolResultBlock()`）都保留原始结果，而`compressToolResult()`本身仍然返回该策略的输出。工具结果步骤并不是最终结论：引擎的后备摘要器仍然可以缩短长度超过 8,192 个字符的`tool`或`function`消息（`maxTokensPerMessage`， 2,048，乘以 4）。
+一个策略匹配后，即使是没有保存任何内容的策略，后面的策略也不会被尝试。当匹配策略未保存估计标记（长度÷ 4，向上舍入） —时，例如 25 行或更少的类似代码的文件，或者包含 7 个或更少—超过 2,000 个字符的JSON数组，激进引擎将保留原始工具结果：当`saved`为 0 或更低时，调用者（`compressAggressive()`和`compressAnthropicToolResultBlock()`）都保留原始结果，而`compressToolResult()`本身仍然返回该策略的输出。工具结果步骤并不是最终结论：引擎的后备摘要器仍然可以缩短长度超过 8,192 个字符的`tool`或`function`消息（`maxTokensPerMessage`， 2,048，乘以 4）。
 
 #### 何时使用
 

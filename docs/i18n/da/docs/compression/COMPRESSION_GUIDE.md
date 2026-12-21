@@ -351,9 +351,15 @@ const strategy = getCacheAwareStrategy("aggressive", ctx);
 
 #### Hvornår skal bruges
 
-Cache-bevidst komprimering er** altid tændt** — ingen konfiguration nødvendig. Den starter, når komprimering er aktiveret, og måludbyderen understøtter hurtig caching (Anthropic, OpenAI, osv.); Eksplicitte `cache_control` markører er ikke påkrævet — en caching-udbyder alene udløser nedgraderingen, og markører alene gør det aldrig (markørdetektion feeds cache-telemetri, ikke strategibeslutningen).
+Cache-bevidst komprimering er** altid tændt** — ingen konfiguration nødvendig. Den starter, når komprimering er aktiveret, og måludbyderen understøtter hurtig caching (Anthropic, OpenAI, etc.); Eksplicitte `cache_control` markører er ikke påkrævet — en caching-udbyder alene udløser nedgraderingen, og markører alene gør det aldrig (markørdetektion feeds cache-telemetri, ikke strategibeslutningen).
 
 OpenRouter tæller kun som en caching-udbyder for `anthropic/*` modeller: Claude kodeanmodninger beholder deres `cache_control` brudpunkter (højst 4), og vagten beskytter præfikset, mens hver anden OpenRouter familie (`openai/`, `google/`, `qwen/`, …) forbliver strippet og ubevogtet.
+
+#### Præfiksstabilitet (rullende brudpunkter)
+
+En udbyder matcher et cachet præfiks efter indhold, ikke efter hvor breakpointet sidder —, men breakpointet bestemmer hvilket præfiks der cachelagres** overhovedet** . Når en klient flytter sit breakpoint hver tur (Claude kode markerer den næstsidste besked), producerer en transformation, der opfører sig anderledes på en markeret blok, en krop, hvis tidlige beskeder ændres, efterhånden som markøren rykker frem. Udbyderen matcher derefter kun op til det sidste brudpunkt, der stadig matcher — Systemet prompter normalt — og fakturerer alt efter det igen.
+
+Kompression skal derfor forblive a** indholdets rene funktion** : `cache_control` er metadata, der føres urørt igennem, aldrig en grund til at springe en blok over. Denne regel binder per-meddelelse-motorerne; `session-dedup` (indhold, der allerede er sendt denne session), `read-lifecycle` (kun efter at en senere read/write rører den samme vej) og progressiv aldring (svingafstand) er ikke funktioner i beskeden alene, hvilket er grunden til, at disse id'er er uden for den deterministiske memo-hvidliste (`open-sse/services/compression/resultMemo.ts:59`). `open-sse/services/compression/engines/rtk/index.ts` komprimerer en markeret `tool_result` nøjagtig som en umarkeret af denne grund (regression: `tests/unit/compression/rtk-cache-control-preserve.test.ts`), og live-zonen (`liveZone.ts`) håndhæver den samme regel et niveau op ved at genbruge et frosset, byte-stabilt præfiks og kun overlejre den aktuelle anmodnings markører.
 
 ### Progressiv aldring
 
@@ -442,7 +448,7 @@ Caveman output mode ovenfor er** arv i enkeltstil** . Fase 4 generaliserede det 
 
 Hver stil sender tre intensitetsniveauer — `lite`, `full`, `ultra` — og hvert niveau slutter med delte grænser klausulen (`SHARED_BOUNDARIES` i `outputMode.ts`), som holder kodeblokke, filstier, kommandoer, fejl og URLs nøjagtige. `terse-prose` og `terse-cjk` niveauteksterne tilføjer identifikatorer til denne liste.
 
-`terse-cjk` er lokaliseret til `zh` to steder. Siden Kompressionsindstillinger viser kun dens række, når UI sproget på dashboardet er kinesisk (`zh-CN` eller `zh-TW`), og `applyOutputStyles()` injicerer det kun, når anmodningens løste sprog (se sprogvalg nedenfor) er `zh`. At skjule rækken rydder ikke et gemt `terse-cjk` valg: indstillingerne API accepterer ethvert stil-id, og lagring af andre stilarter på siden beholder det. På anmodningstidspunktet er `applyOutputStyles()` -sprogkontrollen den eneste locale-gate.
+`terse-cjk` er lokaliseret til `zh` to steder. Siden Kompressionsindstillinger viser kun dens række, når UI sproget på dashboardet er kinesisk (`zh-CN` eller `zh-TW`), og `applyOutputStyles()` injicerer det kun, når anmodningens løste sprog (se sprogvalg nedenfor) er `zh`. At skjule rækken rydder ikke et gemt `terse-cjk` valg: Indstillingerne API accepterer enhver typografi-id, og lagring af andre typografier på siden beholder den. På anmodningstidspunktet er `applyOutputStyles()` -sprogkontrollen den eneste locale-gate.
 
 #### Hvordan injektion virker
 
@@ -450,7 +456,7 @@ Hver stil sender tre intensitetsniveauer — `lite`, `full`, `ultra` — og hver
 
 On a body with a non-empty `messages` array, the idempotency check runs before the content bypass: when the `[OmniRoute Output Styles]` marker is already in the top-level `system` field (a string or a content-block array) or in a system message with string content, the body is left unchanged as `already_applied` and no keyword check runs. Otherwise a content bypass (`shouldBypassCavemanOutputMode()` in `open-sse/services/compression/outputMode.ts`) checks the text of the last three messages, whatever their role, and skips the styles for the whole turn when that text matches its security, irreversible-action or clarification keywords, or an order-sensitive sequence: `first`, `then`, `after that`, `before`, `rollback` or `backup` followed within 240 characters by `delete`, `drop`, `migrate`, `deploy` or `release`. The bypass runs while the **Auto-Clarity Bypass** toggle (`cavemanOutputMode.autoClarity`, on by default) is on; turning the toggle off skips the keyword check.
 
-Når bypasset lader svinget komme igennem, placerer `placeSystemInstruction()` (samme fil), som aldrig opretter en ny `messages[0]`, blokken i den første af disse, den finder:
+Når bypass'en lader svinget komme igennem, placerer `placeSystemInstruction()` (samme fil), som aldrig opretter en ny `messages[0]`, blokken i den første af disse, den finder:
 
 1. En ledende systemmeddelelse med strengindhold: blokken tilføjes efter sin tekst.
 2. `system` -feltet på øverste niveau: blokken tilføjes efter teksten i en streng eller tilføjes som en ny tekstblok til et indholdsblok-array.

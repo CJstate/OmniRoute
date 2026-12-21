@@ -36,7 +36,7 @@ OmniRoute/
 └── (root files — see below)
 ```
 
-Laluan setempat, terjana atau persendirian (semuanya dikenali, tidak pernah dilakukan, tidak diterangkan lebih lanjut):
+Laluan setempat, terjana atau peribadi (semuanya didedahkan, tidak pernah dilakukan, tidak diterangkan lebih lanjut):
 
 ```
 node_modules/            # npm dependencies
@@ -482,7 +482,7 @@ Inventori dan dasar gerbang: [QUALITY_GATES.md](QUALITY_GATES.md).
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `i18n.json` / `i18n-schema.json`         | Tempat yang disokong (sumber kiraan tempat) dan skemanya                                                            |
 | `payloadRules.json`                      | Peraturan muatan huluan (`open-sse/services/payloadRules.ts`)                                                       |
-| `cli-tools-manifest.json`                | Manifes alat CLI yang boleh disepadukan (`bin/cli/cli-manifest.mjs`)                                                |
+| `cli-tools-manifest.json`                | Manifes alat CLI boleh disepadukan (`bin/cli/cli-manifest.mjs`)                                                     |
 | `alibaba-free-tier-allowlist.json`       | Alibaba senarai dibenarkan model peringkat bebas                                                                    |
 | `ci/toolchain.json`                      | versi rantai alat CI                                                                                                |
 | `quality/quality-baseline.json`          | Garis dasar ratchet berbilang metrik (liputan, amaran, pertindihan, …)                                              |
@@ -491,7 +491,6 @@ Inventori dan dasar gerbang: [QUALITY_GATES.md](QUALITY_GATES.md).
 | `quality/eslint-suppressions.json`       | Penindasan ESLint beku digunakan oleh `npm run lint`                                                                |
 | `quality/gate-manifest.json`             | Manifes gerbang disemak oleh `scripts/quality/gate-manifest.mjs`                                                    |
 | `quality/vitest-exclusions.json`         | Inventori kuarantin untuk `vitest.quarantine.config.ts`                                                             |
-| `quality/skill-templates/`               | Templat SKILL.md kanonik disemak oleh `scripts/quality/check-skill-contract.mjs`                                    |
 | `quality/release-acceptance.schema.json` | Skema bukti pelepasan-penerimaan — lihat [QUALITY_EVIDENCE_CONTRACT.md](QUALITY_EVIDENCE_CONTRACT.md)               |
 | `release/`                               | Penyesuaian Changelog dan manifes asli wreq-js, inventori lesen dan notis                                           |
 

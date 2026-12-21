@@ -59,9 +59,19 @@ npm run test:e2e           # אופציונלי אך מומלץ
 
 **Docker Hub `latest` (נדרש בכל פרסום SemVer יציב):** זרימת העבודה `docker-publish` חייבת לתייג** שְׁנֵיהֶם** `X.Y.Z` וכאשר `should-promote-latest.sh` מסכים זהו SemVer היציב הגבוה ביותר, `:latest` עם ה** אותו עיכול** . לאחר העבודה: Hub `latest` digest שווה ל- SemVer digest החדש ו- `last_updated` עבר. אל תשאיר `:latest` במבנה ישן יותר בזמן שהערות שחרור מדברות על תיקונים שקיימים רק ב-git. חיבור התחלה מהירה השתמש `:latest`; GitOps צריך להמשיך להצמיד `X.Y.Z`. ראה [ערוצי שחרור Docker](../guides/DOCKER_GUIDE.md#release-channels) ו- #10317.
 
-**מאגר ארגוני Docker Hub (`cheaperinference/omniroute`):** Docker Hub לא יכול להעביר מאגר בין מרחבי שמות, אז `diegosouzapw/omniroute` שומר על היסטוריית המשיכה שלו וכל מהדורה, ועבודת `mirror-org-dockerhub` של `docker-publish` מעתיקה כל גרסה שפורסמה (ו- `:latest` כאשר היא מקודמת) מ- `ghcr.io/cheaper-inference/omniroute` למאגר הארגון. זה צריך את סודות `DOCKERHUB_ORG_USERNAME` / `DOCKERHUB_ORG_TOKEN` ; בלעדיהם העבודה נשארת ירוקה עם אזהרת "Docker Hub org mirror dispeded" והרישום האחרים מתפרסמים כרגיל. כדי לפרסם שם גרסה שפורסמה מאוחר יותר, הפעל** פעולות → שיקוף תמונת Docker ל- Docker Hub org → הפעל את זרימת העבודה** עם `version=X.Y.Z` (ו- `promote_latest` לגרסה היציבה הגבוהה ביותר): הוא מעתיק את התמונות הקיימות, ללא בנייה מחדש. סקירת Docker Hub של המאגר הזה מוגדרת באופן ידני: ה- API שעורכים אותו דוחים את אסימוני הגישה של הארגון.
+**מאגר ארגוני Docker Hub (`cheaperinference/omniroute`):** Docker Hub לא יכול להעביר מאגר בין מרחבי שמות, אז `diegosouzapw/omniroute` שומר על היסטוריית המשיכה שלו וכל מהדורה, ועבודת `mirror-org-dockerhub` של `docker-publish` מעתיקה כל גרסה שפורסמה (ו- `:latest` כאשר היא מקודמת) מ- `ghcr.io/cheaper-inference/omniroute` למאגר הארגון. זה צריך את סודות `DOCKERHUB_ORG_USERNAME` / `DOCKERHUB_ORG_TOKEN` ; בלעדיהם העבודה נשארת ירוקה עם אזהרת "Docker Hub org mirror dispeded" והרישום האחרים מתפרסמים כרגיל. כדי לפרסם שם גרסה שפורסמה מאוחר יותר, הפעל** פעולות → שיקוף תמונת Docker ל- Docker Hub org → הפעל את זרימת העבודה** עם `version=X.Y.Z` (ו- `promote_latest` לגרסה היציבה הגבוהה ביותר): הוא מעתיק את התמונות הקיימות, ללא בנייה מחדש. סקירת Docker Hub של המאגר הזה מוגדרת באופן ידני: ה- API שעורכים אותו דוחים את אסימוני הגישה של הארגון. הדבק את התוכן של `deploy/dockerhub/README.md`, אותו קובץ שזרימת העבודה של הפרסום שולחת ל- `diegosouzapw/omniroute`.
 
 אותו זרימת עבודה גם מעתיקה כל מהדורה לחבילת GHCR הוותיקה `ghcr.io/diegosouzapw/omniroute` עד 2027-06-30, כך שהתקנות שעדיין מוצמדות אליה ממשיכות להתעדכן; האינדקס שלו נושא תיאור "הועבר ל- `ghcr.io/cheaper-inference/omniroute`". הוא צריך את סוד `GHCR_LEGACY_TOKEN` (אסימון גישה אישי קלאסי של `diegosouzapw` עם `write:packages`); בלעדיו, העבודה מדלגת עם אזהרת "Legacy GHCR mirror disped".
+
+### תמונת מועמד לשחרור קפוא
+
+`docker-publish` מדלג על דחיפות לענף שחרור ברגע שהוא מפסיק להיות ענף ברירת המחדל. לפני התיוג, הפעל באופן ידני** תמונת מועמד Docker** עם `ref` מוגדר לסניף השחרור הקפוא או ל-commit SHA המלא. זרימת העבודה בונה את התמונה, בודקת את התחברות ואת מפתחות הסיסמה, וכברירת מחדל שומרת את התמונה כפריט של הפעלה של 3 ימים מבלי לפרסם אותה.
+
+### תמונת DigitalOcean Marketplace
+
+ברגע שזרימת העבודה מגיעה לענף ברירת המחדל, [זרימת העבודה של תמונת DigitalOcean Marketplace](../../.github/workflows/digitalocean-marketplace.yml) יכולה לעקוב אחר הצלחה** פרסם ב- Docker Hub** לרוץ לתג יציב. משתנה המאגר `DO_MARKETPLACE_AUTO` כברירת מחדל לשליחה ידנית רק כאשר אינו מוגדר או `off`. השתמש `build` עבור תמונת המצב ובדיקת עשן HTTPS או `submit` כדי לשלוח גם את תמונת המצב שנבדקה לבדיקה. מריץ אוטומטית גירסאות דילוג עם תמונת מצב קיימת.
+
+שלח ידנית עם גרסת המהדורה לבנייה מחדש. ברירת המחדל `submit=false` בונה ומבחני עשן; גם `submit=true` מגיש. שני הטריגרים דורשים תקצירים תואמים עבור תג השחרור ו- `cheaperinference/omniroute:latest`. עיין [בערכת התמונות](../../deploy/digitalocean/README.md) לקבלת אישורים ואימות רישום.
 
 ## מסלול מהיר לתיקון חם (התווית `hotfix`)
 
@@ -93,7 +103,7 @@ quality-gate, quality-extended) ומשאיר את שערי הבדיקה המהי
 - [ ] כל פריטי Linear/issue הפתוחים עבור גרסה זו נסגרים או נדחפים לאבן הדרך הבאה
 - [ ] CI ירוק על סניף `release/vX.Y.0`
 - [ ] אין סמני `TODO(release)` בקוד: `grep -r "TODO(release)" src/ open-sse/`
-- [ ] תמונת בסיס Docker מעודכנת (כרגע `node:24.15.0-trixie-slim`)
+- [ ] תמונת בסיס Docker `runtime-os` מעודכנת (כרגע `cgr.dev/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd`)
 
 ### גרסה ויומן שינויים
 
@@ -101,8 +111,8 @@ quality-gate, quality-extended) ומשאיר את שערי הבדיקה המהי
   - בליטות `package.json`, `electron/package.json`
   - מחדש `CHANGELOG.md` מ-git commits מאז התג האחרון
   - מעדכן את תגי README.md
-- [ ] בדוק באופן ידני CHANGELOG.md ונקה הודעות commit במידת הצורך
-- [ ] ודא שהסעיף האחרון ב- `CHANGELOG.md` שווה ל- `package.json`
+- [ ] סקור באופן ידני CHANGELOG.md ונקה הודעות commit במידת הצורך
+- [ ] ודא שקטע הסמר האחרון ב- `CHANGELOG.md` שווה לגרסת `package.json`
 - [ ] שמור `## [Unreleased]` כקטע יומן השינויים הראשון לעבודה הקרובה
 - [ ] עדכון `docs/openapi.yaml` → `info.version` חייב להיות שווה לגרסת `package.json`
 
@@ -134,8 +144,8 @@ quality-gate, quality-extended) ומשאיר את שערי הבדיקה המהי
 האסקי הוקס חיים ב- `.husky/` ופועלים אוטומטית בפעולות Git.
 
 - **התחייבות מראש:** `npx lint-staged + node scripts/check/check-docs-sync.mjs + npm run check:any-budget:t11`
-- **דחיפה מראש:** שערים דטרמיניסטיים מהירים — `npm run check:any-budget:t11 && npm run check:tracked-artifacts` (הופעל 2026-06-13). מוציא בכוונה `test:unit` (איטי; מכוסה בעבודת CI `test-unit` ).
-  - הפעל `npm run test:unit` ידנית לפני דחיפת ענפי שחרור.
+- **דחיפה מראש:** שערים דטרמיניסטיים מהירים — `npm run check:any-budget:t11 && npm run check:tracked-artifacts` (הופעל 2026-06-13). מוציא בכוונה `test:unit` (איטי; מכוסה על ידי עבודת CI `test-unit` ).
+  - הפעל `npm run test:unit` באופן ידני לפני דחיפת ענפי שחרור.
 
 אם הוק נכשל: תקן את הבעיה הבסיסית, אל תעקוף עם `--no-verify`.
 
@@ -160,13 +170,13 @@ quality-gate, quality-extended) ומשאיר את שערי הבדיקה המהי
 - [ ] אם `.env.example` השתנה: `docs/reference/ENVIRONMENT.md` עודכן
 - [ ] אם לתכונה חדשה יש UI: `docs/guides/USER_GUIDE.md` מזכיר אותה
 - [ ] אם לתכונה חדשה יש API: `docs/reference/API_REFERENCE.md` + `docs/openapi.yaml` עודכן
-- [ ] אם תכונה חדשה היא מודול: `docs/<MODULE>.md` ייעודי קיים
+- [ ] אם תכונה חדשה היא מודול: קיים `docs/<MODULE>.md` ייעודי
 - [ ] אם שובר שינוי: `docs/guides/TROUBLESHOOTING.md` יש הערת הגירה
 
 ### i18n
 
 - [ ] `npm run i18n:check` יוצא ממצב תרגום — 0 (`.i18n-state.json`) בסנכרון עם מסמכי מקור (ללא מקורות נסחפים במצב קפדני; ייעוץ במצב אזהרה מקובל עבור טאצ'-אפים של מסמכים ברגע האחרון, אך צריך להיות 0 לפני התיוג)
-- [ ] `npm run i18n:check-ui-coverage` יוצא מ-0 — בכל אזור UI בקומה של 80% או מעל הכיסוי
+- [ ] `npm run i18n:check-ui-coverage` יוצא מ-0 — בכל אזור UI ברצפת הכיסוי של 80% או מעליה
 - [ ] `npm run i18n:sync-ui:dry` מדווח על 0 מפתחות חסרים בכל 66 אזורי היעד (כל אזור מלבד מקור `en` )
 - [ ] אם מסמכי המקור באנגלית השתנו, הפעל `npm run i18n:run` (דורש `OMNIROUTE_TRANSLATION_API_KEY` ב- `.env`) לפני התיוג
 - [ ] ניתן לדחות את תרומות התרגום למהדורה הבאה אם היא משנית (רצועה ב- CHANGELOG)
@@ -187,7 +197,7 @@ quality-gate, quality-extended) ומשאיר את שערי הבדיקה המהי
   - [ ] לכל הספקים יש שדות חובה (`id`, `label`, `kind`, וכו')
   - [ ] `freeNote` סיפק לספקים חדשים בחינם
   - [ ] לספקי OAuth יש `oauthConfig` רשומים ב- `src/lib/oauth/constants/oauth.ts`
-- [ ] אם ספק חדש נוסף: מבצע מקביל ב- `open-sse/executors/`
+- [ ] אם ספק חדש נוסף: executor מתאים ב- `open-sse/executors/`
 - [ ] אם לא בפורמט OpenAI: מתרגם ב- `open-sse/translator/`
 - [ ] דגמים רשומים ב- `open-sse/config/providerRegistry.ts`
 - [ ] בדיקות יחידות בסיווג ספק כיסוי `tests/unit/` וניתוב
@@ -206,15 +216,15 @@ quality-gate, quality-extended) ומשאיר את שערי הבדיקה המהי
 
 המאגר משתמש בשלוש ספריות פלט נפרדות — אף פעם לא מערבבים ביניהן:
 
-| מַדרִיך   | מַטָרָה                                                     | במעקב?        |
+| מַדרִיך     | מַטָרָה                                                        | במעקב?        |
 | --------- | ----------------------------------------------------------- | ------------- |
-| `src/`    | מקור יישום (TypeScript / TSX)                               | כֵּן          |
+| `src/`    | מקור יישום (TypeScript / TSX)                               | כֵּן            |
 | `.build/` | בניית תוצרי ביניים — `next build` (`distDir`)               | לא (בגייגנור) |
 | `dist/`   | חבילת npm — הניתן למשלוח מורכבת על ידי `assembleStandalone` | לא (בגייגנור) |
 
-> **הערת המפעיל:** ספריית התמונות המרוחקת VPS נשארת `/usr/lib/node_modules/omniroute/app/`. רק את** ב-repo** פלט build הועבר (`app/` → `dist/`). לפרוס מיומנויות rsync תוכן `dist/` לתוך `app/` dir — המרוחק ללא צורך בשינויי נתיב VPS.
+> **הערת המפעיל:** ספריית התמונות המרוחקת VPS נשארת `/usr/lib/node_modules/omniroute/app/`. רק את** ב-repo** פלט build הועבר (`app/` → `dist/`). הפריסה של מיומנויות rsync תוכן `dist/` לתוך `app/` dir — המרוחק ללא צורך בשינויים בנתיב VPS.
 
-**זרימה יחידה:**
+**זרימה חד פעמית:**
 
 ```
 npm run build:release
@@ -283,7 +293,7 @@ npm run build:release
 - [ ] תרגיל Stripe Checkout וה-webhook החתום במצב בדיקה בלבד
 - [ ] הפעל מסירה אחת מוצפנת של עסקאות דואר אלקטרוני עם ה- sender/domain המאושר
 - [ ] הוכח שחזור גיבוי והרצת מחקר אחת מפוקחת ומוגבלת בתקציב
-- [ ] אשר את מדיניות הביקורת BRL/PIX לפני קבלת ראיות לתרומה
+- [ ] אשר את מדיניות הסקירה BRL/PIX לפני קבלת ראיות לתרומה
 - [ ] אפשר Checkout ציבורי רק לאחר השערים הקודמים, ולאחר מכן הפעל את ה- `news.json` ID החדש
 - [ ] ודא שבאנר הבית משתמש בעותק מקומי ו- ID חדש מופיע שוב לאחר סגירת ID ישן יותר
 

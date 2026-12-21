@@ -495,6 +495,8 @@ Các cuộc thảo luận liên quan: [#7126](https://github.com/cheaper-inferen
 
 > Được đổi tên thành #7274 từ `codexSessionAffinityTtlMs` chỉ có trong Codex. Khóa kế thừa vẫn được chấp nhận dưới dạng bí danh chỉ đọc; cấu hình mới nên sử dụng `sessionAffinityTtlMs`. Mối quan hệ bây giờ áp dụng cho** bất kì** nhà cung cấp khi TTL ở trên `0`, không chỉ Codex — mới thấy [`docs/architecture/RESILIENCE_GUIDE.md`](../architecture/RESILIENCE_GUIDE.md) → Mối quan hệ phiên.
 
+> **Qoder và các nhà cung cấp khác.** Cài đặt này mang tính chung và mã pin được giữ cho mỗi nhà cung cấp, do đó, TTL trên `0` cũng giữ một tài khoản Qoder cho một phiên. OmniRoute lấy khóa phiên từ tiêu đề phiên (`x-session-id`, `x-codex-session-id`, `x-omniroute-session`, `x-claude-code-session-id`), từ nội dung (`metadata.session_id`, `conversation_id`, `session_id`, `prompt_cache_key`) hoặc từ hàm băm của tin nhắn người dùng đầu tiên. Với TTL ở `0` (mặc định), một tổ hợp có thể gửi mỗi lượt đến một tài khoản Qoder khác nhau và một lượt chuyển sang tài khoản khác sẽ làm mất bộ đệm nhắc của tài khoản đầu tiên. Trên PAT Transport OmniRoute bắt đầu một quy trình `qodercli` mới cho mỗi yêu cầu, do đó mối quan hệ giữ tài khoản nhưng không giữ phiên khách hàng Qoder. Xem [Qoder trong Hướng dẫn Nhà cung cấp](../getting-started/PROVIDERS-GUIDE.md#qoder-choose-the-credential-transport).
+
 **Cái gì bị hỏng khi nó ở mức 0**
 
 Mỗi lượt của cuộc trò chuyện Codex nhiều lượt được định tuyến độc lập bằng chiến lược kết hợp hoạt động và có thể kết thúc trên một** tài khoản khác nhau mỗi lượt** . Điều đó phá vỡ tính liên tục của phiên ngược dòng/bộ đệm nhắc nhở. OmniRoute chỉ tham khảo các tiêu đề phiên Codex (`x-codex-session-id` / `x-session-id` / `x-omniroute-session`) và các trường nội dung như `prompt_cache_key` / `session_id` khi TTL lớn hơn `0` (`extractSessionAffinityKey` trong `src/sse/services/auth.ts`).
@@ -533,7 +535,7 @@ STREAM_IDLE_TIMEOUT_MS=0
 FETCH_BODY_TIMEOUT_MS=0
 ```
 
-Hoặc nâng chúng lên trên khoảng cách yên tĩnh dài nhất mà bạn mong đợi (giá trị là mili giây):
+Hoặc nâng chúng lên trên khoảng thời gian yên tĩnh dài nhất mà bạn mong đợi (giá trị tính bằng mili giây):
 
 ```bash
 # Example: allow up to 2 hours of silence between upstream chunks

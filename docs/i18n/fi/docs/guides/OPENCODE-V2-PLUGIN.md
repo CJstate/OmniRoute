@@ -115,12 +115,18 @@ Poista toiminto käytöstä asetuksella `"geminiSanitization": false`.
 
 | Oire                                               | Aiheuttaa                                                                                                             |
 | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Picker ei näytä OmniRoute -mallia                  | Avainta ei ole ratkaistu (tarkista käynnistysvaroitus), tai yhdyskäytävään ei saada yhteyttä                          |
+| Picker ei näytä OmniRoute -mallia                  | Avainta ei ole ratkaistu (tarkista käynnistysvaroitus), tai yhdyskäytävä ei ole tavoitettavissa                       |
 | Raakamallin tunnukset, ei komboja, ei hinnoittelua | Hallintopäätepisteet kieltäytyivät token — -joukosta `managementReadToken`                                            |
 | Lyhyt tai tyhjä `freeOnly` -luettelo               | Ei hallintatunnusta tai hylätty tunnus — lukee päivitysyhteenvetorivin (`unmatched-free` count) isäntälokissa         |
 | Istunto kiinnitetty `opencode-<id>/...`            | v1-laajennus julkaisi `opencode-<id>`; v2 julkaisee `<id>` paljaan, joten valitse malli uudelleen kohdasta `<id>/...` |
 
 Ympäristömuuttujien on päästävä avoimen koodin palvelinprosessiin: kun isäntä toimii palveluna, `opencode models` suorittava komentotulkki ja palvelinympäristö ovat erilaiset, joten vie avain sinne, missä palvelin sen lukee.
+
+### PDF lisälaitteet Codex OAuth -malleihin
+
+OpenCode v2 käyttää OmniRoute yhdyskäytäväsi ilmoittamia syöttömenetelmiä. Suoralla OpenAI yhteydellä on oma luettelonsa, joten sama mallinimi voi näyttää erilaisia ominaisuuksia. `cx/` -etuliite valitsee OmniRouteCodex OAuth -palveluntarjoajan, ei suoraa OpenAI API.
+
+Jos `cx/` merkinnässä yhdyskäytäväsi `GET /v1/models` :ssä on `input_modalities` ssä vain `text` ja `image`, laajennus ei mainosta PDF syötettä kyseiselle merkinnälle. Kuvaliitteen lippu ei tarkoita PDF tukea. Jos yhdyskäytävässä on jo luettelo `pdf`, mutta OpenCode ei, anna laajennuksen päivittää välimuistissa oleva luettelo ja käynnistä sitten OpenCode uudelleen, jos valitsin on edelleen vanhentunut. Pelkästään syöttömenetelmien muutos voi päivittää välimuistissa olevan luettelon käynnistämättä uudelleenlatausta käynnissä olevassa isännässä. Jos yhdyskäytävässä ei ole luetteloa `pdf`, päivitys tai uudelleenkäynnistys ei lisää sitä. Käytä reittiä, joka nimenomaan mainostaa PDF syötettä, kun tarvitset PDF liitteitä.
 
 ## Katso myös
 

@@ -322,7 +322,7 @@ Osim 7 gore opisanih načina rada (izvor također prihvaća `codex-responses` i 
 
 Neki provajderi (poput Anthropic sa brzim keširanjem) podržavaju** brzo keširanje** , što im omogućava da keširaju dijelove prompta kako bi smanjili troškove i kašnjenje. Kada je keširanje omogućeno, agresivna kompresija zapravo može** povrijediti** performanse jer mijenja keširane tokene, poništavajući predmemoriju.
 
-Modul `cachingAware.ts` to rješava na način** otkrivanje konteksta keširanja** i** prilagođavanje strategije kompresije** shodno tome.
+Modul `cachingAware.ts` to rješava tako što** otkrivanje konteksta keširanja** i** prilagođavanje strategije kompresije** shodno tome.
 
 #### Kako to radi
 
@@ -359,6 +359,12 @@ const strategy = getCacheAwareStrategy("aggressive", ctx);
 Kompresija svjesna keša je** uvijek uključen** — nije potrebna konfiguracija. Pokreće se kad god je kompresija uključena i ciljni provajder podržava brzo keširanje (Anthropic, OpenAI, itd.); eksplicitni `cache_control` markeri nisu potrebni — samo provajder keširanja pokreće sniženje, a sami markeri to nikada ne rade (otkrivanje markera dovodi do telemetrije keša, a ne odluke o strategiji).
 
 OpenRouter se računa kao dobavljač keširanja samo za `anthropic/*` modele: zahtjevi za Claude kodom zadržavaju svoje `cache_control` tačke prekida (najviše 4) i čuvar štiti prefiks, dok svaka druga OpenRouter porodica (`openai/`, `google/`, `qwen/`, …) ostaje ogoljena i nečuvana.
+
+#### Stabilnost prefiksa (rotirajuće tačke prekida)
+
+Dobavljač odgovara keširanom prefiksu po sadržaju, a ne prema mjestu gdje se nalazi tačka prekida —, već tačka prekida odlučuje koji prefiks će biti keširan** uopšte** . Kada klijent pomera svoju tačku prekida svaki put (Claude Code označava pretposljednju poruku), transformacija koja se ponaša drugačije na označenom bloku proizvodi tijelo čije se rane poruke mijenjaju kako marker napreduje. Provajder tada odgovara samo do posljednje tačke prekida koja se još uvijek poklapa — obično sistemska prompt — i ponovo naplaćuje sve nakon toga.
+
+Kompresija stoga mora ostati a** čista funkcija sadržaja** : `cache_control` su metapodaci koji se prenose netaknuti, nikada nije razlog za preskakanje bloka. To pravilo vezuje motore po poruci; `session-dedup` (sadržaj je već poslan u ovoj sesiji), `read-lifecycle` (tek nakon što kasniji read/write dodirne istu putanju) i progresivno starenje (udaljenost skretanja) nisu funkcije same poruke, zbog čega su ti ID-ovi izvan determinističke bele liste (`open-sse/services/compression/resultMemo.ts:59`). `open-sse/services/compression/engines/rtk/index.ts` kompresuje označeni `tool_result` baš kao neoznačeni iz ovog razloga (regresija: `tests/unit/compression/rtk-cache-control-preserve.test.ts`), a zona uživo (`liveZone.ts`) nameće isto pravilo jedan nivo više tako što ponovo koristi zamrznuti, bajt-stabilan prefiks i prekriva samo markere trenutnog zahteva.
 
 ### Progresivno starenje
 
@@ -445,9 +451,9 @@ Caveman izlazni način iznad je** naslijeđeni put u jednom stilu** . Faza 4 je 
 | Antislop kopija i ljudski filter | `antislop-copy` | Specifična kopija (bez em crtice, generički CTAs, buzzwords, chatbot zatvarači, izmišljene činjenice) plus pravila ljudi: WCAG AA kontrast, vidljivi fokus, doseg tipkovnice, empty/loading/error stanja, mobilno reflow.                              | en, pt-BR, es, de, fr, it, ru, zh, ja, id, vi |
 | Terse CJK (文言)                 | `terse-cjk`     | `full`/`ultra` odgovor na klasičnom kineskom (文言); `lite` traži samo kratke odgovore bez funkcionalnih riječi, ljubaznosti ili uljepšavanja.                                                                                                         | zh (lokalno ograničen, vidi dolje)            |
 
-Svaki stil isporučuje tri nivoa intenziteta — `lite`, `full`, `ultra` — i svaki nivo završava klauzulom o zajedničkim granicama (`SHARED_BOUNDARIES` in `outputMode.ts`), koja čuva blokove koda, putanje datoteka, komande, greške i URLs egzaktnim. Tekstovi nivoa `terse-prose` i `terse-cjk` dodaju identifikatore toj listi.
+Svaki stil isporučuje tri nivoa intenziteta — `lite`, `full`, `ultra` — i svaki nivo završava klauzulom o zajedničkim granicama (`SHARED_BOUNDARIES` in `outputMode.ts`), koja čuva blokove koda, putanje datoteka, komande, greške i URLs egzaktnim. Tekstovi nivoa `terse-prose` i `terse-cjk` dodaju identifikatore na tu listu.
 
-`terse-cjk` je lokalizirana za `zh` na dva mjesta. Stranica Postavke kompresije navodi svoj red samo kada je jezik UI kontrolne table kineski (`zh-CN` ili `zh-TW`), a `applyOutputStyles()` ga ubacuje samo kada je riješeni jezik zahtjeva (pogledajte Izbor jezika ispod) `zh`. Sakrivanje reda ne briše sačuvani `terse-cjk` izbor: postavke API prihvataju bilo koji ID stila, a čuvanje drugih stilova na stranici ga zadržava. U vrijeme zahtjeva, `applyOutputStyles()` provjera jezika je jedina kapija lokalizacije.
+`terse-cjk` je lokalizirana za `zh` na dva mjesta. Stranica Postavke kompresije navodi svoj red samo kada je jezik UI kontrolne table kineski (`zh-CN` ili `zh-TW`), a `applyOutputStyles()` ga ubacuje samo kada je riješeni jezik zahtjeva (pogledajte Izbor jezika ispod) `zh`. Sakrivanje reda ne briše sačuvani `terse-cjk` izbor: postavke API prihvataju bilo koji ID stila, a čuvanje drugih stilova na stranici ga zadržava. U vrijeme zahtjeva, `applyOutputStyles()` provjera jezika je jedina kapija za lokalizaciju.
 
 #### Kako djeluje injekcija
 
@@ -487,7 +493,7 @@ Jezička matrica stilova × je pričvršćena pomoću `tests/unit/compression/ou
 
 `compressToolResult()` u `open-sse/services/compression/toolResultCompressor.ts` komprimuje tekst rezultata alata sa** 5 strategija** . Pokušava ih ovim redoslijedom, a prva omogućena strategija čija provjera odgovara sadržaju odlučuje o rezultatu:
 
-1. **`fileContent`** : sadržaj od 3 ili više redaka u kojima barem jedan red, zanemarujući početnu uvlaku, počinje sa `import `, `export `, `function `, `class `, `const `, `let `, `var ` ili `return ` (ključna riječ plus razmak), ili sa `if`, `for` ili `while` iza koje slijedi `(` ili ` (`, a zadnji red sa prvim redom 2 elidirano srednje označeno.
+1. **`fileContent`** : sadržaj od 3 ili više redaka u kojima barem jedan red, zanemarujući početnu uvlaku, počinje sa `import `, `export `, `function `, `class `, `const `, `let `, `var ` ili `return ` (ključna riječ plus razmak), ili sa `if`, `for` ili `while` iza koje slijedi `(` ili ` (`, a zadnji red s 5 elidirano srednje označeno.
 2. **`grepSearch`** : sadržaj s najmanje jednom linijom oblika `<path>:<digits>:`, gdje tekst prije prvog dvotočka nema razmaka, zadržava samo te redove, najviše 30, nakon čega slijedi broj svih daljnjih podudaranja i lista podudarnih datoteka; svaki drugi red se ispušta. Jedna takva linija je dovoljna da pokrene strategiju, tako da se računa i linija dnevnika koja počinje s vremenskom oznakom kao što je `12:30:45`.
 3. **`shellOutput`** : izlaz koji sadrži ANSI CSI sekvencu (`ESC[` zatim cifre ili tačke i zareze pa slovo, kao u kodovima boja) ili `$` praćen razmakom bilo gdje u tekstu gube te sekvence (drugi izlaz, kao što je `ESC[?25l` ili OSC sekvenca naslova prozora, se čuvaju) i zadržava zadnjih 50 redova, sa konsekventnim redovima koji se ponavljaju. Budući da se ova provjera izvodi prije `json` i `errorMessage`, JSON ili izlaz greške koji sadrži takav `$` nikada ih ne dosegne dok je `shellOutput` uključen.
 4. **`json`** : JSON korisni teret preko 2.000 znakova koji počinje sa `{` ili `[` (nakon opcionog razmaka) i raščlanjuje se sažeto: niz od više od 7 stavki zadržava svojih prvih 5 i posljednje 2 stavke i svoj ukupan broj, a objekt zadržava svojih prvih 20 ključeva, pri čemu je svaki ugniježđeni objekt ili niz vrijednost zamijenjena dužinom N za mjesto držača `{…N keys}` i `_remaining_<N>_keys` marker koji broji ključeve koji su pali iza prvih 20. Skalarne vrijednosti se kopiraju cijele, tako da se objekt od 20 ključeva ili manje bez ugniježđenih vrijednosti samo ponovo uvlači —, a minimizirani dobiva znakove i ostaje nepromijenjen.

@@ -10,11 +10,11 @@ OmniRoute udgiver npm + Docker artefakter. Disse porte leverer herkomst, inventa
 | --------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------- | --------------------------------------------------------------- |
 | SLSA herkomst (npm)         | `npm --provenance` (OIDC)                                                             | `npm-publish.yml`                            | kun hvis publiceringen mislykkes | badge npmjs / `npm audit signatures`                            |
 | SBOM npm                    | `@cyclonedx/cyclonedx-npm`                                                            | `npm-publish.yml`                            | kun hvis generation mislykkes    | Frigiv aktiv + artefakt                                         |
-| SBOM billede                | `anchore/sbom-action` (syft)                                                          | `docker-publish.yml` (sammenflette)          | rådgivende                       | CycloneDX artefakt                                              |
+| SBOM billede                | `anchore/sbom-action` (syft)                                                          | `docker-publish.yml` (sammenflette)          | rådgivende                       | CycloneDX workflow kørsel artefakt                              |
 | SBOM billede attestering    | BuildKit via `docker/build-push-action` (`sbom: generator=…`, fastgjort syft-scanner) | `docker-publish.yml` (byg, alle 4 varianter) | kun hvis byggeriet mislykkes     | SPDX SBOM knyttet til billedindekset i registreringsdatabasen   |
 | Herkomstbillede attestering | BuildKit via `docker/build-push-action` (`provenance: mode=max`)                      | `docker-publish.yml` (byg, alle 4 varianter) | kun hvis byggeriet mislykkes     | SLSA herkomst vedhæftet billedindekset i registreringsdatabasen |
 | Trivy CVE (SARIF)           | `aquasecurity/trivy-action`                                                           | `docker-publish.yml` (sammenflette)          | rådgivende                       | SARIF (HIGH+CRITICAL) → Sikkerhed                               |
-| Trivy CRITICAL gate         | `aquasecurity/trivy-action`                                                           | `docker-publish.yml` (sammenflette)          | **blokering**                    | `exit-code: '1'` på fikserbar CRITICAL                          |
+| Trivy CRITICAL gate         | `aquasecurity/trivy-action`                                                           | `docker-publish.yml` (sammenflette)          | **blokering**                    | `exit-code: '1'` på fixbar CRITICAL                             |
 | osv. vulnCount              | `osv-scanner` (`check:vuln-ratchet --ratchet`)                                        | `ci.yml` (`quality-extended`)                | **blokering**                    | ratchets `metrics.vulnCount` (retning:ned)                      |
 | OpenSSF Scorekort           | `ossf/scorecard-action`                                                               | `scorecard.yml` (cron)                       | rådgivende                       | SARIF → Security + badge                                        |
 
@@ -24,7 +24,7 @@ Det billede, CVE ratchet bruger** to trin** i `docker-publish.yml`: SARIF trinne
 
 ## Bekræftelse af billedattester
 
-Den attesterede SPDX SBOM dækker det sidste billedstadium, som er BuildKit standarden. `merge` jobbet bruger stadig `anchore/sbom-action` til at udgive en komplementær CycloneDX SBOM som en workflow-kørselsartefakt for andre versioner end `main`.
+Den attesterede SPDX SBOM dækker det sidste billedstadium, som er BuildKit standarden. `merge` jobbet bruger stadig `anchore/sbom-action` til at udgive en komplementær CycloneDX SBOM som en workflow-kørselsartefakt for andre versioner end `main`. Den er ikke knyttet til GitHub udgivelsen: Jobbet har kun `contents: read`, så handlingens udgivelsesupload er slået fra.
 
 Erstat `<version>` med en offentliggjort version, der inkluderer attester, og kør disse kommandoer.
 

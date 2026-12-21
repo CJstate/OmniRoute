@@ -491,9 +491,8 @@ Imbentaryo ng gate at mga patakaran: [QUALITY_GATES.md](QUALITY_GATES.md).
 | `quality/eslint-suppressions.json`       | Inilapat ng `npm run lint` ang mga frozen na pagsugpo ESLint                                                                                  |
 | `quality/gate-manifest.json`             | Ang gate manifest ay sinuri ni `scripts/quality/gate-manifest.mjs`                                                                            |
 | `quality/vitest-exclusions.json`         | Imbentaryo ng quarantine para sa `vitest.quarantine.config.ts`                                                                                |
-| `quality/skill-templates/`               | Ang mga template ng Canonical SKILL.md ay sinuri ng `scripts/quality/check-skill-contract.mjs`                                                |
 | `quality/release-acceptance.schema.json` | Schema ng ebidensiya sa pagtanggap ng paglabas — tingnan [QUALITY_EVIDENCE_CONTRACT.md](QUALITY_EVIDENCE_CONTRACT.md)                         |
-| `release/`                               | Changelog reconciliations at ang wreq-js native manifest, imbentaryo ng lisensya at mga abiso                                                 |
+| `release/`                               | Changelog reconciliations at ang wreq-js native na manifest, imbentaryo ng lisensya at mga abiso                                              |
 
 ## `changelog.d/` — changelog fragment
 

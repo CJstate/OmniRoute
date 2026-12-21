@@ -4,9 +4,9 @@
 
 ---
 
-> Server Model Context Protocol dengan 110 alat untuk operasi perutean, cache, kompresi, memori, keterampilan, proxy, pool, Radar, dan sumber konteks.
+> Server Protokol Konteks Model dengan 129 alat di seluruh perutean, cache, kompresi, memori, keterampilan, proksi, kumpulan, Radar, dan operasi sumber konteks.
 >
-> Sumber acuan: `open-sse/mcp-server/server.ts` menghitung **110 alat unik** dengan `countUniqueMcpTools()`: 45 definisi kanonis (termasuk enam alat siklus hidup CCR, trio agent-skills, `omniroute_radar_catalog`, dan `omniroute_x_search`), ditambah memori (3), keterampilan (4), keterampilan GitHub (3), pool (6), gamifikasi (8), plugin (8), Notion (6), Obsidian (22), korpus lokal (3), dan dua alat kompresi khusus RTK.
+> Sumber kebenaran: `open-sse/mcp-server/server.ts` menghitung** 110 alat unik** dengan `countUniqueMcpTools()`: 45 definisi kanonik (termasuk enam alat siklus hidup CCR, trio keterampilan agen, `omniroute_radar_catalog`, dan `omniroute_x_search`), ditambah memori (3), keterampilan (4), keterampilan GitHub (3), kumpulan (6), gamifikasi (8), plugin (8), Notion (6), Obsidian (22), korpus lokal (3), dan dua alat kompresi khusus RTK.
 
 ## Instalasi
 
@@ -50,6 +50,8 @@ Server MCP menampilkan tiga transport, semuanya didukung oleh pabrik `createMcpS
 Transportasi HTTP aktif (`sse` atau `streamable-http`) dipilih oleh pengaturan `mcpTransport`. Peralihan transportasi menutup sesi yang ada pada transportasi lain.
 
 ### Akses jarak jauh (bypass cakupan pengelolaan)
+
+[Aset Rosebud dan alat permainan](../providers/ROSEBUD.md) memerlukan kredensial manajemen dan penelepon lokal atau LAN. pembatasan koneksi kunci API juga berlaku.
 
 `/api/mcp/*` ada di tingkat LOCAL_ONLY (`src/server/authz/routeGuard.ts`). Penjaga rute mengenali loopback dan rekan LAN pribadi yang tepercaya. Klien lain dapat menjangkau transport ketika bypass `/api/mcp/` yang dikonfigurasi diaktifkan dan mereka menyajikan `Authorization: Bearer <api-key>` dengan `mcp:connect`, `manage` atau `admin`. Sesi dasbor yang diautentikasi juga dapat memenuhi bypass ini.
 
@@ -438,30 +440,30 @@ Registri alat, prompt, dan sumber daya MCP dapat mengompresi deskripsi pada saat
 
 ---
 
-## Pengurangan Kardinalitas Tool (F4.3)
+## Pengurangan Kardinalitas Alat (F4.3)
 
-Kompresi deskripsi memperkecil metadata setiap tool; **pengurangan kardinalitas tool** melangkah lebih jauh dengan mengurangi _jumlah_ tool yang diumumkan. Mengiklankan lebih sedikit tool dalam manifes `tools/list` mengurangi biaya token per permintaan yang dibayar oleh model klien untuk katalog tool (kompresi "lapisan 5"). Implementasinya berupa filter murni tanpa status di `open-sse/mcp-server/toolCardinality.ts` (`reduceToolManifest`), yang dihubungkan ke loop pendaftaran dalam `createMcpServer()` (`open-sse/mcp-server/server.ts`).
+Kompresi deskripsi menyusutkan metadata setiap alat;** pengurangan kardinalitas alat** melangkah lebih jauh dengan mengurangi _berapa banyak_ alat yang diumumkan. Mengiklankan lebih sedikit alat di manifes `tools/list` memotong biaya token per permintaan yang dibayar model klien untuk katalog alat (kompresi "lapisan 5"). Implementasinya adalah filter murni tanpa kewarganegaraan di `open-sse/mcp-server/toolCardinality.ts` (`reduceToolManifest`), dihubungkan ke loop registrasi di `createMcpServer()` (`open-sse/mcp-server/server.ts`).
 
-**Bersifat pilihan, dinonaktifkan secara default.** Filter hanya berjalan ketika setidaknya satu dari dua variabel lingkungan ditetapkan; jika keduanya tidak ditetapkan, seluruh 110 tool diumumkan tanpa perubahan.
+**Ikut serta, nonaktif secara default.** Filter hanya berjalan ketika setidaknya satu dari dua variabel lingkungan disetel; dengan tidak ada yang disetel, seluruh 129 alat diumumkan tidak berubah.
 
-| Variabel         | Mode                                                                                                         |
-| :--------------- | :----------------------------------------------------------------------------------------------------------- |
-| `MCP_TOOL_DENY`  | Daftar blokir — nama tool yang dipisahkan koma dan selalu dihapus dari `tools/list`                          |
-| `MCP_TOOL_ALLOW` | Daftar izin — nama tool yang dipisahkan koma; hanya tool ini yang dipertahankan, sedangkan yang lain dihapus |
+| Variabel         | Mode                                                                                                 |
+| :--------------- | :--------------------------------------------------------------------------------------------------- |
+| `MCP_TOOL_DENY`  | Daftar hitam nama alat yang dipisahkan koma — yang selalu dihapus dari `tools/list`                  |
+| `MCP_TOOL_ALLOW` | Izinkan daftar nama alat yang dipisahkan koma — ; hanya yang ini yang bertahan, yang lainnya dibuang |
 
-`deny` memiliki prioritas atas `allow`. Nama dipisahkan dengan koma, spasi di awal dan akhir dihapus, dan entri kosong diabaikan. Contoh:
+`deny` mengambil prioritas di atas `allow`. Nama dipisahkan dengan koma, dipangkas, dan entri kosong diabaikan. Contoh:
 
 ```bash
-# Hapus dua tool dari katalog
+# Drop two tools from the catalog
 MCP_TOOL_DENY="omniroute_get_health,omniroute_list_combos" omniroute --mcp
 
-# Umumkan hanya tool perutean + kuota (mode daftar izin)
+# Announce only the routing + quota tools (allow-list mode)
 MCP_TOOL_ALLOW="omniroute_route_request,omniroute_check_quota" omniroute --mcp
 ```
 
-**Cara tool yang difilter dihapus:** pendaftaran selalu berhasil; tool yang ditolak profil kemudian di-`.disable()` pada handle MCP SDK, sehingga tidak pernah muncul dalam `tools/list`, tetapi pengabelannya tetap utuh (pengaktifan/penonaktifan yang bersih, tanpa pendaftaran ulang). Parser profilnya adalah `readMcpToolProfileFromEnv(process.env)`, yang mengembalikan `null` (tanpa pemfilteran) ketika kedua variabel kosong.
+**Cara alat yang difilter dihapus:** pendaftaran selalu berhasil; alat yang ditolak profilnya kemudian `.disable()` d pada pegangan MCP SDK, sehingga tidak pernah muncul di `tools/list` tetapi kabelnya tetap utuh (bersih enable/disable, tidak ada registrasi ulang). Pengurai profil adalah `readMcpToolProfileFromEnv(process.env)`, yang mengembalikan `null` (tanpa pemfilteran) ketika kedua vars kosong.
 
-Bentuk `ToolProfile` yang lebih kaya di balik `reduceToolManifest` juga mendukung pemfilteran irisan cakupan (`allowScopes`, dengan pencocokan wildcard bergaya `read:*`) dan batas `maxTools` yang deterministik, tetapi kedua opsi tersebut memerlukan manifes lengkap pada saat pendaftaran dan saat ini **tidak** diekspos melalui variabel lingkungan (hook tingkat `tools/list` merupakan tindak lanjut yang sedang dilacak). `estimateManifestTokens()` tersedia untuk membandingkan biaya token manifes sebelum dan sesudah pengurangan.
+Bentuk `ToolProfile` yang lebih kaya di belakang `reduceToolManifest` juga mendukung pemfilteran persimpangan-lingkup (`allowScopes`, dengan pencocokan wildcard `read:*` -style ) dan batas `maxTools` deterministik, namun kedua kenop tersebut memerlukan manifes lengkap pada waktu pendaftaran dan** bukan** diekspos melalui variabel lingkungan saat ini (a `tools/list` -level hook adalah tindak lanjut yang terlacak). `estimateManifestTokens()` tersedia untuk membandingkan biaya token manifes sebelum dan sesudah pengurangan.
 
 ---
 

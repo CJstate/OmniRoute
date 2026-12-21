@@ -493,6 +493,8 @@ Gerelateerde discussies: [#7126](https://github.com/cheaper-inference/OmniRoute/
 
 > Hernoemd in #7274 van de alleen-Codex `codexSessionAffinityTtlMs`. De oude sleutel wordt nog steeds geaccepteerd als een alleen-lezen alias; nieuwe configuraties moeten `sessionAffinityTtlMs` gebruiken. Affiniteit is nu van toepassing op** elk** provider zodra de TTL boven `0` is, zie niet alleen Codex — [`docs/architecture/RESILIENCE_GUIDE.md`](../architecture/RESILIENCE_GUIDE.md) → Sessieaffiniteit.
 
+> **Qoder en andere aanbieders.** De instelling is globaal en de pincode wordt per provider bijgehouden, dus een TTL boven `0` houdt ook één Qoder account aan voor één sessie. OmniRoute haalt de sessiesleutel uit een sessieheader (`x-session-id`, `x-codex-session-id`, `x-omniroute-session`, `x-claude-code-session-id`), uit de body (`metadata.session_id`, `conversation_id`, `session_id`, `prompt_cache_key`), of anders uit een hash van het eerste gebruikersbericht. Met de TTL op `0` (de standaardinstelling) kan een combo elke beurt naar een ander Qoder account sturen, en een beurt die naar een ander account gaat, verliest de promptcache van de eerste. Op het PAT -transport start OmniRoute voor elk verzoek een nieuw `qodercli` -proces, dus affinity behoudt het account, maar niet een Qoder clientsessie. Zie [Qoder in de Providers Guide](../getting-started/PROVIDERS-GUIDE.md#qoder-choose-the-credential-transport).
+
 **Wat gaat er kapot als het op 0 blijft**
 
 Elke beurt van een Codex gesprek met meerdere beurten wordt onafhankelijk gerouteerd door de actieve combo-strategie en kan op a terechtkomen** Per beurt een ander account** . Dat verbreekt de upstream-continuïteit van de sessie/prompt-cache. OmniRoute raadpleegt alleen Codex -sessieheaders (`x-codex-session-id` / `x-session-id` / `x-omniroute-session`) en hoofdtekstvelden zoals `prompt_cache_key` / `session_id` wanneer de TTL groter is dan `0` (`extractSessionAffinityKey` in `src/sse/services/auth.ts`).
@@ -517,9 +519,9 @@ De aanmelding is doelbewust: het uitschakelen van affiniteit bevordert de taakve
 
 Een Codex redenering/gereedschapsbeurt waarbij ruim 10 minuten stil blijft staan** geen echt stroomopwaarts deel** wordt geforceerd gesloten door de SSE inactieve waakhond (`open-sse/utils/stream.ts`). De klant ziet vaak een kale verbinding wegvallen — matching “automatisch gestopt zonder enige kennisgeving.”
 
-Kritisch detail: OmniRoute's synthetische SSE** hartslag wordt niet gereset** de stilstaande klok. Alleen een echt upstream body chunk update `lastChunkTime`. Een stil model dat nog steeds aan het 'denken' is, lijkt vanuit het oogpunt van de waakhond identiek aan een stroomopwaarts vastgelopen model.
+Cruciaal detail: de synthetische SSE van OmniRoute** hartslag wordt niet gereset** de stilstaande klok. Alleen een echte upstream body chunk update `lastChunkTime`. Een stil model dat nog steeds aan het 'denken' is, lijkt vanuit het oogpunt van de waakhond identiek aan een stroomopwaarts vastgelopen model.
 
-Gerelateerde Undici-lichaamsinactiviteit: `FETCH_BODY_TIMEOUT_MS` (standaard ook dezelfde basislijn van 10 minuten; `0` schakelt dit uit). Voor streaming omvat `FETCH_TIMEOUT_MS` alleen de verbindingsconfiguratie/eerste headers — zodra de stream actief is, worden kraampjes bepaald door `STREAM_IDLE_TIMEOUT_MS` en `FETCH_BODY_TIMEOUT_MS`.
+Gerelateerde Undici-lichaamsinactiviteit: `FETCH_BODY_TIMEOUT_MS` (standaard ook dezelfde basislijn van 10 minuten; `0` schakelt dit uit). Voor streaming omvat `FETCH_TIMEOUT_MS` alleen de verbindingsconfiguratie/eerste headers — zodra de stream actief is, worden kraampjes beheerd door `STREAM_IDLE_TIMEOUT_MS` en `FETCH_BODY_TIMEOUT_MS`.
 
 **Aanbevolen voor een enkele taak van meerdere uren**
 
@@ -561,7 +563,7 @@ FETCH_BODY_TIMEOUT_MS=0
 | `sessionAffinityTtlMs`   | `0` (uit)         | **Nee** — blijft opt-in (load-balancing versus continuïteit; zie Discussie #5718)                       |
 | `STREAM_IDLE_TIMEOUT_MS` | `600000` (10 min) | **Nee** — blijft 10 minuten voor algemeen verkeer; lange Codex operatoren verhogen of schakelen het uit |
 
-Het globaal omdraaien van beide standaarden zou het gedrag voor elke client van een instance veranderen, niet alleen voor Codex. Documenteer de knoppen; laat de standaardinstellingen met rust totdat een expliciete beslissing van de operator iets anders zegt.
+Het globaal omdraaien van beide standaardwaarden zou het gedrag voor elke client van een instance veranderen, niet alleen voor Codex. Documenteer de knoppen; laat de standaardinstellingen met rust totdat een expliciete beslissing van de operator iets anders zegt.
 
 ### Diagnose van inactieve sneden
 

@@ -4,7 +4,7 @@
 
 ---
 
-**OmniCopilot** legger til dine OmniRoute -chatmodeller og -kombinasjoner til den opprinnelige Copilot Chat-modellvelgeren. Bruk redaktørens eksisterende chat- og agentarbeidsflyt, med verktøykalling og visjon når den støttes av den valgte modellen.
+**OmniCopilot** legger til dine OmniRoute -chatmodeller og -kombinasjoner til den opprinnelige Copilot Chat-modellvelgeren. Bruk redaktørens eksisterende chat- og agentarbeidsflyter, med verktøykalling og visjon når den støttes av den valgte modellen.
 
 |                          |                                                                                                                            |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
@@ -12,7 +12,7 @@
 | **Installer (Åpne VSX)** | [Open VSX](https://open-vsx.org/extension/diegosouzapw/omnicopilot) — krever kompatibel språkmodellleverandør og chat APIs |
 | **Kilde / problemer**    | [github.com/cheaper-inference/OmniCopilot](https://github.com/cheaper-inference/OmniCopilot) (MIT)                         |
 | **Krever**               | VS kode 1.104 + (1.122 + for å bruke den uten en GitHub -pålogging eller Copilot plan)                                     |
-| **Nåværende utgivelse**  | OmniCopilot v1.5.3 i begge butikkene (utgitt 2026-11-29)                                                                   |
+| **Nåværende utgivelse**  | OmniCopilot v1.5.5 i begge butikkene (utgitt 2026-12-13)                                                                   |
 
 Lagre øyeblikksbilde på** 2026-12-02 (13:25 UTC)** , gjeldende utgivelse:** 54 469 Marketplace-installasjoner** og** 23 856 Åpne VSX nedlastinger** . Dette er forskjellige butikkberegninger, ikke et kombinert antall brukere. Kilder: [Marketplace](https://marketplace.visualstudio.com/items?itemName=diegosouzapw.omnicopilot) og [Open VSX API](https://open-vsx.org/api/diegosouzapw/omnicopilot/latest).
 

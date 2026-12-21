@@ -117,14 +117,20 @@ Postavite `"geminiSanitization": false` da biste to isključili.
 
 ## Rješavanje problema
 
-| Simptom                                           | Uzrok                                                                                                       |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Birač ne prikazuje OmniRoute model                | Nijedan ključ nije riješen (provjerite upozorenje pri pokretanju) ili pristupnik nije dostupan              |
-| Sirovi ID-ovi modela, bez kombinacija, bez cijena | Krajnje točke upravljanja odbile su token — postavljen `managementReadToken`                                |
-| Kratki ili prazan `freeOnly` katalog              | Nema `unmatched-free` za upravljanje ili — token odbijen                                                    |
-| Sesija prikvačena na `opencode-<id>/...`          | Dodatak v1 objavio je `opencode-<id>`; v2 objavljuje goli `<id>`, pa ponovno odaberite model pod `<id>/...` |
+| Simptom                                            | Uzrok                                                                                                       |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Birač ne prikazuje OmniRoute model                 | Nijedan ključ nije riješen (provjerite upozorenje pri pokretanju) ili pristupnik nije dostupan              |
+| ID-ovi sirovih modela, bez kombinacija, bez cijena | Krajnje točke upravljanja odbile su token — postavljen `managementReadToken`                                |
+| Kratki ili prazan `freeOnly` katalog               | Nema `unmatched-free` za upravljanje ili — token odbijen                                                    |
+| Sesija prikvačena na `opencode-<id>/...`           | Dodatak v1 objavio je `opencode-<id>`; v2 objavljuje goli `<id>`, pa ponovno odaberite model pod `<id>/...` |
 
 Varijable okruženja moraju doći do procesa poslužitelja otvorenog koda: kada se host izvodi kao usluga, ljuska koja pokreće `opencode models` i okruženje poslužitelja su različiti, stoga izvezite ključ tamo gdje ga poslužitelj čita.
+
+### PDF priključci na Codex OAuth modelima
+
+OpenCode v2 koristi modalitete unosa koje oglašava vaš OmniRoute pristupnik. Izravna OpenAI veza ima vlastiti katalog, tako da isti naziv modela može pokazati različite mogućnosti. Prefiks `cx/` odabire OmniRouteCodex OAuth providera, a ne izravni OpenAI API.
+
+Ako `cx/` unos u `GET /v1/models` vašeg pristupnika navodi samo `text` i `image` u `input_modalities`, dodatak ne oglašava PDF unos za taj unos. Oznaka privitka slike ne podrazumijeva podršku PDF. Ako gateway već navodi `pdf` ali OpenCode ne, dopustite dodatku da osvježi svoj predmemorirani katalog i zatim ponovno pokrenite OpenCode ako je birač još uvijek zastario. Sama promjena modaliteta unosa može ažurirati predmemorirani katalog bez pokretanja ponovnog učitavanja u operativnom hostu. Ako gateway ne navodi `pdf`, neće ga dodati ni osvježavanje ni ponovno pokretanje. Koristite rutu koja izričito oglašava PDF unos kada trebate PDF privitke.
 
 ## Pogledajte također
 

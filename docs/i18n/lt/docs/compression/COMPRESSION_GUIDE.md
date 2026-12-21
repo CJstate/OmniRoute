@@ -381,6 +381,12 @@ Suspaudimas naudojant talpyklą yra** visada įjungtas** — nereikia konfigūru
 
 OpenRouter skaičiuojamas kaip talpyklos teikėjas tik `anthropic/*` modeliams: Claude kodo užklausos išlaiko savo `cache_control` lūžio taškus (ne daugiau kaip 4), o apsauga apsaugo priešdėlį, o kiekviena kita OpenRouter šeima (`openai/`, `google/`, `qwen/`, ...) lieka išvalyta ir neapsaugota.
 
+#### Priešdėlio stabilumas (slenkantys lūžio taškai)
+
+Teikėjas suderina talpykloje saugomą priešdėlį pagal turinį, o ne pagal lūžio taško vietą —, o pagal lūžio tašką nusprendžia, kuris priešdėlis saugomas talpykloje** išvis** . Kai klientas perkelia savo lūžio tašką kiekvieną posūkį (Claude kodas žymi nuo antro iki paskutinio pranešimo), transformacija, kuri skirtingai elgiasi pažymėtame bloke, sukuria kūną, kurio ankstyvieji pranešimai keičiasi, kai žymeklis eina į priekį. Tada teikėjas atitinka tik iki paskutinio lūžio taško, kuris vis dar atitinka —, paprastai sistema ragina — ir iš naujo apmokestina viską po jo.
+
+Todėl suspaudimas turi išlikti a** grynoji turinio funkcija** : `cache_control` yra metaduomenys, kurie perduodami nepaliesti, niekada nėra priežastis praleisti bloką. Ši taisyklė įpareigoja pranešimo variklius; `session-dedup` (turinys jau išsiųstas per šią sesiją), `read-lifecycle` (tik po to, kai vėlesnis read/write paliečia tą patį kelią) ir progresyvus senėjimas (posūkio atstumas) nėra vien pranešimo funkcijos, todėl tie id yra už deterministinio atmintinės baltojo sąrašo (`open-sse/services/compression/resultMemo.ts:59`). `open-sse/services/compression/engines/rtk/index.ts` suglaudina pažymėtą `tool_result` lygiai taip pat kaip nepažymėtą dėl šios priežasties (regresija: `tests/unit/compression/rtk-cache-control-preserve.test.ts`), o aktyvi zona (`liveZone.ts`) įgyvendina tą pačią taisyklę vienu lygiu aukštyn, pakartotinai naudodama fiksuotą, stabilų baitų priešdėlį ir perdendama tik dabartinės užklausos žymeklius.
+
 ### Progresuojantis senėjimas
 
 Ilgi pokalbiai sukaupia daug pranešimų posūkių, tačiau senesni posūkiai tampa mažiau aktualūs. `progressiveAging.ts` modulis** pablogina pranešimus posūkio atstumu** (atstumas matuojamas nuo pokalbio pabaigos). Su pristatytomis numatytomis nuostatomis (`verbatim: 2, light: 2, moderate: 3`):
@@ -426,7 +432,7 @@ Pridedamas Caveman išvesties režimas** sistemos instrukcijas** kurie klausia p
 
 #### Kaip tai veikia
 
-Šis režimas neglaudina įvesties. Jis prideda instrukcijų bloką prie sistemos raginimo (žr. „Kaip veikia įpurškimas“ toliau), o bet koks užklausai pasirinktas įvesties glaudinimo režimas vis tiek veikia po to korpuse, kuriame dabar yra blokas. Prieš bendrų ribų sąlygą, kuria baigiasi kiekvienas lygis, anglų kalbos `full` lygis yra toks:
+Šis režimas nesuspaudžia įvesties. Jis prideda instrukcijų bloką prie sistemos raginimo (žr. „Kaip veikia įpurškimas“ toliau), o bet koks užklausai pasirinktas įvesties glaudinimo režimas vis tiek veikia po to korpuse, kuriame dabar yra blokas. Prieš bendrų ribų sąlygą, kuria baigiasi kiekvienas lygis, anglų kalbos `full` lygis yra toks:
 
 > "Atsakykite trumpai kaip išmanusis urvinis žmogus. Numeskite straipsnius (a/an/the), užpildą (just/really/basically/actually/simply), malonumus, apsidraudimą. Fragmentai OK. Trumpi sinonimai (didelis, neišsamus, pataisyti neįgyvendinti). Išsaugokite tikslią techninę medžiagą, kodą, klaidas, URLs, identifikatorius."
 
@@ -468,7 +474,7 @@ Urvinio žmogaus išvesties režimas yra aukščiau** senas vieno stiliaus kelia
 
 Kiekvienas stilius pristato tris intensyvumo lygius — `lite`, `full`, `ultra` — ir kiekvienas lygis baigiasi bendrų ribų sąlyga (`SHARED_BOUNDARIES` in `outputMode.ts`), kuri tiksliai išlaiko kodo blokus, failų kelius, komandas, klaidas ir URLs. `terse-prose` ir `terse-cjk` lygių tekstai prideda identifikatorių prie šio sąrašo.
 
-`terse-cjk` yra susietas su `zh` dviejose vietose. Suspaudimo nustatymų puslapyje jos eilutė pateikiama tik tada, kai prietaisų skydelio UI kalba yra kinų (`zh-CN` arba `zh-TW`), o `applyOutputStyles()` įveda ją tik tada, kai užklausos išspręsta kalba (žr. Kalbos pasirinkimą toliau) yra `zh`. Paslėpus eilutę išsaugotas `terse-cjk` pasirinkimas neišvalomas: nustatymai API priima bet kokį stiliaus ID, o išsaugojus kitus stilius puslapyje jis išsaugomas. Pateikus užklausą, `applyOutputStyles()` kalbos patikra yra vieninteliai lokalės vartai.
+`terse-cjk` yra susietas su `zh` dviejose vietose. Suspaudimo nustatymų puslapyje jos eilutė pateikiama tik tada, kai prietaisų skydelio UI kalba yra kinų (`zh-CN` arba `zh-TW`), o `applyOutputStyles()` įveda ją tik tada, kai užklausos išspręsta kalba (žr. Kalbos pasirinkimą toliau) yra `zh`. Paslėpus eilutę, išsaugotas `terse-cjk` pasirinkimas neišvalomas: nustatymai API priima bet kokį stiliaus ID, o išsaugojus kitus stilius puslapyje jis išsaugomas. Pateikus užklausą, `applyOutputStyles()` kalbos patikra yra vieninteliai lokalės vartai.
 
 #### Kaip veikia injekcija
 
@@ -506,7 +512,7 @@ Stiliaus × kalbos matrica prisegta `tests/unit/compression/output-styles-i18n-m
 
 ### Įrankio rezultato suspaudimas
 
-`compressToolResult()` `open-sse/services/compression/toolResultCompressor.ts` suglaudina įrankio rezultato tekstą su** 5 strategijos** . Ji bando juos tokia tvarka, o pirma įgalinta strategija, kurios patikrinimas atitinka turinį, nusprendžia rezultatą:
+`compressToolResult()` `open-sse/services/compression/toolResultCompressor.ts` suglaudina įrankio rezultato tekstą su** 5 strategijos** . Jis bando juos tokia tvarka, o pirma įgalinta strategija, kurios patikrinimas atitinka turinį, nusprendžia rezultatą:
 
 1. **`fileContent`** : 3 ar daugiau eilučių turinys, kuriame bent viena eilutė, neatsižvelgiant į pirmąją įtrauką, prasideda `import `, `export `, `function `, `class `, `const `, `let `, `var ` arba `return ` (raktinis žodis ir tarpas), arba jo `if`, `for` arba `while`, po kurio seka `(` arba ` (` paskutinės 5 eilutės su pažymėtu viduriu.
 2. **`grepSearch`** : turinys, turintis bent vieną formos `<path>:<digits>:` eilutę, kai tekstas prieš pirmąjį dvitaškį neturi tarpo, palieka tik tas eilutes, daugiausia 30, o po to skaičiuojamas bet kokių tolesnių atitikmenų skaičius ir atitinkančių failų sąrašas; kas kita eilutė nuleidžiama. Vienos tokios eilutės pakanka strategijai suaktyvinti, todėl žurnalo eilutė, prasidedanti laiko žyma, pvz., `12:30:45` taip pat skaičiuojama.

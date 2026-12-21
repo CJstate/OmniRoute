@@ -99,9 +99,9 @@ Inilapat sa: `system` block, lahat ng `messages[].content`, at `tools[].descript
 
 Para sa mga third-party Anthropic relay na tumatanggap lamang ng "real Claude Code" na trapiko:
 
-- `CLAUDE_CODE_COMPATIBLE_USER_AGENT = "claude-cli/2.1.280 (external, sdk-cli)"`
-- `CLAUDE_CODE_COMPATIBLE_STAINLESS_PACKAGE_VERSION = "0.112.1"`
-- `CLAUDE_CODE_COMPATIBLE_STAINLESS_RUNTIME_VERSION = "v26.3.0"`
+- `CLAUDE_CODE_COMPATIBLE_USER_AGENT = "claude-cli/2.1.347 (external, sdk-cli)"`
+- `CLAUDE_CODE_COMPATIBLE_STAINLESS_PACKAGE_VERSION = "0.128.0"`
+- `CLAUDE_CODE_COMPATIBLE_STAINLESS_RUNTIME_VERSION = "v26.12.1"`
 - `anthropic-beta = "claude-code-20250219,interleaved-thinking-2025-05-14,effort-2025-11-24"` bilang default
 - Ang per-connection na "Enable redact-thinking beta" toggle ay nagdaragdag ng `redact-thinking-2026-02-12` kapag ang isang CC Compatible upstream ay partikular na nangangailangan ng mga redacted thinking stream.
 - Ang bawat koneksyon na "I-enable ang summarized thinking display" toggle stores `providerSpecificData.requestDefaults.summarizeThinking` and add `display: "summarized"` to CC Compatible thinking requests na hindi pa nagtakda ng display mode
@@ -132,7 +132,7 @@ Naka-on ang upstream na pagpapatupad** gilid ni Google** , walang anumang bagay 
 
 **Bakit mas agresibo ang pag-detect ng pang-aabuso nito kaysa sa libreng-tier-only na paggamit:**
 
-- Ang matagal na awtomatikong paggastos sa iisang Google account ay iba-iba kaysa sa mga hit-quota-at-stop sa libreng antas.
+- Ang matagal na automated na paggastos sa iisang Google account ay nagba-flag nang iba kaysa sa mga hit-quota-at-stop sa free-tier.
 - Ang mga credit overage ay walang rate ceiling, kaya ang isang maling na-configure na kliyente ay maaaring mag-burn ng ilang daang USD sa loob ng ilang minuto at magmukhang API-key resale o bot traffic.
 - Maramihang user OmniRoute na nakakakuha ng overage na mga kredito nang magkatulad mula sa parehong panlabas IP ay nagsasama ng signal.
 
@@ -157,7 +157,7 @@ Please submit an appeal to continue using this product.
 
 Parehong nagpapatotoo ang mga provider gamit ang Antigravity product OAuth session, kung saan ang abiso sa panganib ng dashboard ("Ginagamit ng provider na ito ang iyong opisyal na produkto session/OAuth, na hindi awtorisado para sa proxy/router na paggamit") ay nagbabala tungkol sa bago magdagdag ng koneksyon. Wala sa mga rekomendasyon sa itaas ang nagpapahintulot sa paggamit na iyon; binabawasan lang nila kung gaano karaming trapiko ang dala ng isang account.
 
-**Mga awtorisadong interface API para sa mga modelo Gemini.** Nag-aalok ang Google ng programmatic na access sa Gemini sa pamamagitan ng APIs nito, na sinusuportahan OmniRoute bilang mga ordinaryong API-key provider:
+**Mga awtorisadong interface API para sa mga modelong Gemini.** Nag-aalok ang Google ng programmatic na access sa Gemini sa pamamagitan ng APIs nito, na sinusuportahan OmniRoute bilang mga ordinaryong API-key provider:
 
 | Provider id | Pangalan ng dashboard     | kredensyal                                                                 |
 | ----------- | ------------------------- | -------------------------------------------------------------------------- |
@@ -173,6 +173,30 @@ Mga touch point:
 - `open-sse/executors/antigravity.ts` — nagbabasa ng `process.env.ANTIGRAVITY_CREDITS`
 - `src/lib/oauth/providers/antigravity.ts` — credential plumbing
 - Orihinal na ulat ng insidente: Talakayan [#1183](https://github.com/cheaper-inference/OmniRoute/discussions/1183)
+
+### Opsyonal Go TLS sidecar para sa `cli` profile
+
+Ang `ANTIGRAVITY_GO_TLS_TRANSPORT_ENABLED` feature flag (default `false`) ay nagpapadala ng mga papalabas HTTP na kahilingan ng `cli` client profile ng `antigravity` at `agy` provider sa pamamagitan ng isang maliit na Go helper, kaya ang TLS handshake at ang HTTP/1.1 framing ay nagmumula sa karaniwang library ng Go, tulad ng ginagawa nila para sa Antigravity CLI mismo. Hindi ito ginagamit ng ibang mga profile ng kliyente at iba pang provider. Ipinadala ito sa #21477 bilang isang opt-in na transportasyon (review ng suporta: #22565), at hindi nito binabago ang mga tala sa panganib ng account sa itaas.
+
+**Mga suportadong kapaligiran**
+
+- Ang helper ay isang hiwalay na binary na binuo mula sa `open-sse/native/antigravity-go-tls/` na may Go 1.22 o mas bago, para sa platform ng build host kapag iyon ay Linux, macOS o Windows sa x64 o arm64. Binubuo ito `npm run build` kapag `go` ay nasa PATH at kinokopya ito sa standalone na bundle; nang walang Go, ang build logs `Antigravity Go TLS sidecar skipped` at nagpapatuloy. Sa isang source checkout, itinatayo ito ng `npm run build:native:antigravity-go-tls` sa lugar.
+- Sa startup, hinahanap ng OmniRoute `open-sse/native/antigravity-go-tls/build/antigravity-go-tls` (`antigravity-go-tls.exe` sa Windows) sa ilalim ng root ng app: ang root ng proyekto na nakatakda sa `next.config.mjs`, o ang direktoryo ng `server.js` sa standalone na build.
+- Ang mga larawang binuo mula sa repositoryong `Dockerfile` ay hindi naglalaman ng katulong, dahil ang yugto ng pagbuo ay walang Go toolchain. Doon walang epekto ang watawat.
+
+**Mga kilalang limitasyon**
+
+- Magsisimula lang ang helper kapag nag-boot ang server, kaya ang pag-on ng flag ay kailangang i-restart.
+- Kung nawawala ang binary, hindi nag-uulat na handa sa loob ng 5 segundo, o lalabas sa ibang pagkakataon, ginagamit ng mga kahilingan ang karaniwang `fetch` path. Hindi nire-restart OmniRoute ang helper hanggang sa mag-restart ang server.
+- Ginagamit din ng isang kahilingan ang karaniwang `fetch` path kapag dumaan ito sa isang relay proxy o isang proxy na ang scheme ay hindi `http`, `https`, `socks5` o `socks5h`, kapag ang katawan nito ay stream o `FormData`, o kapag nangangailangan ito ng custom na dispatcher o DNS pinning.
+- Ang isang kahilingan ay bumabalik sa karaniwang `fetch` path kapag hindi ito nakarating sa helper, o kapag ang helper ay nag-ulat ng isang error na nagpapakitang walang ipinadala sa upstream: tinanggihan ang koneksyon, hindi natagpuan ang host, isang tinanggihang TLS certificate, isang hindi magagamit na setting ng proxy, o humiling ng metadata na hindi nito mabasa. Ang isang kahilingan na kinansela ng tumatawag, isang patutunguhan na hinarangan ng papalabas na bantay, at isang pag-redirect sa kahilingan ay hindi pinapayagang mabigo. Pagkatapos ng anumang iba pang error, kasama ang mga timeout, ang mga kahilingang `GET`, `HEAD` at `OPTIONS` lang ang muling susubukan; anumang iba pang kahilingan, gaya ng chat `POST`, ay nabigo sa halip na ipadala nang dalawang beses.
+- Ang helper ay nakikinig lamang sa `127.0.0.1`, sa isang port na itinatalaga ng OS, at tumatanggap lamang ng mga kahilingan na nagdadala ng token na ipinapasa OmniRoute dito sa startup.
+
+Mga touch point:
+
+- `open-sse/utils/antigravityGoFetch.ts` — na humihiling na gamitin ang katulong, at ang mga patakaran ng fallback
+- `open-sse/utils/antigravityGoTlsStartup.ts` — binary lookup at startup
+- `scripts/build/build-antigravity-go-tls.mjs` — ang opsyonal na build
 
 ---
 
@@ -245,14 +269,16 @@ Nangangailangan ang lahat ng MITM endpoint ng management auth (`requireCliToolsA
 
 | Variable            | Default                                       |
 | ------------------- | --------------------------------------------- |
-| `CLAUDE_USER_AGENT` | `claude-cli/2.1.280 (external, cli)`          |
-| `CODEX_USER_AGENT`  | `codex-cli/0.155.0 (Windows 10.0.26200; x64)` |
-| `GITHUB_USER_AGENT` | `GitHubCopilotChat/0.54.0`                    |
-| `KIRO_USER_AGENT`   | `AWS-SDK-JS/3.0.0 kiro-ide/1.0.0`             |
+| `CLAUDE_USER_AGENT` | `claude-cli/2.1.347 (external, cli)`          |
+| `CODEX_USER_AGENT`  | `codex-cli/0.177.4 (Windows 10.0.26200; x64)` |
+| `GITHUB_USER_AGENT` | `GitHubCopilotChat/1.0.126`                   |
+| `KIRO_USER_AGENT`   | _(unset; tingnan ang tala sa ibaba)_          |
 | `QODER_USER_AGENT`  | `Qoder-Cli`                                   |
-| `CURSOR_USER_AGENT` | `Cursor/3.4`                                  |
+| `CURSOR_USER_AGENT` | `Cursor/3.34.23`                              |
 
 Naubos ng `open-sse/executors/base.ts::buildHeaders()` sa pamamagitan ng dynamic na paghahanap.** Bump ito kapag naglabas ang mga provider ng mga bagong bersyon CLI** — stale UA string ay nagsisimula nang tanggihan bilang mga hindi napapanahong kliyente.
+
+Binubuo Kiro ang pagkakakilanlan nito sa `open-sse/shared/kiroIdentity.ts` (`KiroIDE-<version>-<machineId>`, ang machineId ay hash ng identifier ng account) at inilalapat lang `KIRO_USER_AGENT` sa `open-sse/executors/kiro.ts` kapag pinangalanan nito ang isang Kiro IDE na bersyon na mas bago kaysa sa pin. Upang sundan ang isang Kiro version-floor bump, itakda na lang `KIRO_IDE_VERSION`.
 
 ## Mga Toggle ng CLI Compatibility Mode (`.env.example` seksyon 13)
 

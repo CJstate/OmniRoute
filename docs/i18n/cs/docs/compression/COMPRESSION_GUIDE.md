@@ -377,9 +377,15 @@ Komprese s vědomím mezipaměti je** vždy zapnuto** — není potřeba žádn�
 
 OpenRouter se počítá jako poskytovatel mezipaměti pouze pro modely `anthropic/*` : požadavky na kód Claude si zachovávají své zarážky `cache_control` (nejvýše 4) a strážce chrání předponu, zatímco každá druhá rodina OpenRouter (`openai/`, `google/`, `qwen/`, …) zůstává zbavena a nechráněna.
 
+#### Stabilita předpony (rotační body)
+
+Poskytovatel porovnává předponu uloženou v mezipaměti podle obsahu, nikoli podle toho, kde je bod přerušení —, ale bod přerušení rozhoduje o tom, která předpona se uloží do mezipaměti** vůbec** . Když klient posouvá svůj bod přerušení každé kolo (kód Claude označuje předposlední zprávu), transformace, která se na označeném bloku chová odlišně, vytvoří tělo, jehož první zprávy se mění s postupem značky. Poskytovatel pak odpovídá pouze do posledního bodu přerušení, který stále odpovídá — obvykle systém vyzve — a přeúčtuje vše po něm.
+
+Komprese proto musí zůstat a** čistá funkce obsahu** : `cache_control` jsou metadata, která jsou přenášena nedotčená, nikdy není důvodem k přeskočení bloku. Toto pravidlo váže moduly pro jednotlivé zprávy; `session-dedup` (obsah již odeslaný touto relací), `read-lifecycle` (pouze poté, co se pozdější read/write dotkne stejné cesty) a progresivní stárnutí (vzdálenost otočení) nejsou funkcemi samotné zprávy, proto jsou tato id mimo deterministický seznam povolených poznámek (`open-sse/services/compression/resultMemo.ts:59`). `open-sse/services/compression/engines/rtk/index.ts` z tohoto důvodu komprimuje označený `tool_result` přesně jako neoznačený (regrese: `tests/unit/compression/rtk-cache-control-preserve.test.ts`) a živá zóna (`liveZone.ts`) vynucuje stejné pravidlo o úroveň výše opětovným použitím zmrazené, bajtově stabilní předpony a překrytím pouze značek aktuálního požadavku.
+
 ### Progresivní stárnutí
 
-Dlouhé konverzace hromadí mnoho zpráv, ale starší odbočky se stávají méně relevantními. Modul `progressiveAging.ts`** degraduje zprávy podle vzdálenosti otočení** (vzdálenost měřená od konce rozhovoru). S dodanými výchozími nastaveními (`verbatim: 2, light: 2, moderate: 3`):
+Dlouhé konverzace hromadí mnoho zpráv, ale starší odbočky jsou méně relevantní. Modul `progressiveAging.ts`** degraduje zprávy podle vzdálenosti otočení** (vzdálenost měřená od konce rozhovoru). S dodanými výchozími nastaveními (`verbatim: 2, light: 2, moderate: 3`):
 
 - **Poslední 2 otáčky (vzdálenost ≤ 2)** : Zachováno doslovně
 - **Vzdálenost 3** : komprese Caveman (odstranění výplně)

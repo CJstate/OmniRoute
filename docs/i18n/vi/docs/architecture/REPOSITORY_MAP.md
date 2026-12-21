@@ -491,7 +491,6 @@ Kiểm kê cổng và chính sách: [QUALITY_GATES.md](QUALITY_GATES.md).
 | `quality/eslint-suppressions.json`       | Việc ngăn chặn ESLint đông lạnh được áp dụng bởi `npm run lint`                                                              |
 | `quality/gate-manifest.json`             | Bản kê khai cổng được kiểm tra bởi `scripts/quality/gate-manifest.mjs`                                                       |
 | `quality/vitest-exclusions.json`         | Kiểm dịch hàng tồn kho cho `vitest.quarantine.config.ts`                                                                     |
-| `quality/skill-templates/`               | Các mẫu SKILL.md chuẩn được kiểm tra bởi `scripts/quality/check-skill-contract.mjs`                                          |
 | `quality/release-acceptance.schema.json` | Lược đồ bằng chứng chấp nhận phát hành — xem [QUALITY_EVIDENCE_CONTRACT.md](QUALITY_EVIDENCE_CONTRACT.md)                    |
 | `release/`                               | Đối chiếu nhật ký thay đổi và bảng kê khai gốc wreq-js, kiểm kê giấy phép và thông báo                                       |
 
