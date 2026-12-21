@@ -1,0 +1,1 @@
+- **fix(providers):** Kilo Code usage reports BYOK Coding Plan quota windows (5h/weekly/monthly) when no Kilo Pass subscription is active, instead of showing only the account balance.
